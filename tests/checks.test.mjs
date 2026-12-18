@@ -1,0 +1,106 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import { inPage } from '../src/checks.mjs';
+
+// These tests open a real browser. Set CHROMIUM_PATH (`nix develop` does).
+const chrome = process.env.CHROMIUM_PATH;
+const opts = { skip: chrome ? false : 'set CHROMIUM_PATH to run the browser tests' };
+let browser;
+before(async () => { if (chrome) browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] }); });
+after(async () => { await browser?.close(); });
+
+const css = `body{margin:0;font:16px/1.4 sans-serif} .row{display:flex;align-items:center;background:#eee;width:360px;height:64px;box-sizing:border-box}`;
+async function rules(html, { width = 390, height = 800, touch = false } = {}) {
+  const page = await browser.newPage();
+  await page.setViewport({ width, height });
+  await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+  const found = await page.evaluate(inPage, width, touch);
+  await page.close();
+  return [...new Set(found.map((f) => f.rule))].sort();
+}
+
+test('floating-block: content alone in the middle of main', opts, async () => {
+  const floating = '<main style="height:700px;display:grid;align-content:center"><section><h2>No decks yet.</h2><button>Import</button></section></main>';
+  assert.deepEqual(await rules(floating), ['floating-block']);
+});
+
+test('floating-block: a main marked as a scene is skipped', opts, async () => {
+  const ok = '<main data-uicheck-scene style="height:700px;display:grid;align-content:center"><section><h2>Norsk is in.</h2><button>Study</button></section></main>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('floating-block: content under the top is fine', opts, async () => {
+  const ok = '<main style="height:700px;padding-top:32px"><h2>No decks yet.</h2><button>Import</button></main>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('floating-block: a long page is fine', opts, async () => {
+  const ok = '<main style="padding-top:32px"><h2>Decks</h2>' + '<p>row</p>'.repeat(60) + '</main>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('button-lines: three lines in a button', opts, async () => {
+  const bad = '<button style="width:90px;font:16px sans-serif"><span>Good</span><br><span>10 days</span><br><span>3</span></button>';
+  assert.deepEqual(await rules(bad), ['button-lines']);
+});
+
+test('button-lines: two lines are fine', opts, async () => {
+  const ok = '<button style="width:90px"><span>Good</span><br><span>10 days</span></button>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('inset-mismatch: 12px on the left, 4px on the right', opts, async () => {
+  const bad = '<div class="row" style="padding:0 4px 0 12px;gap:12px"><span>A</span><span style="flex:1">Name</span><button style="width:40px;height:40px">Go</button></div>';
+  assert.deepEqual(await rules(bad), ['inset-mismatch']);
+});
+
+test('inset-mismatch: a grid row with 12px on the left and 8px on the right', opts, async () => {
+  const bad = '<div class="row" style="display:grid;grid-template-columns:1fr auto;gap:12px;padding:0 8px 0 12px"><span>Name</span><button style="width:40px;height:40px">Go</button></div>';
+  assert.deepEqual(await rules(bad), ['inset-mismatch']);
+});
+
+test('inset-mismatch: equal insets are fine', opts, async () => {
+  const ok = '<div class="row" style="padding:0 12px;gap:12px"><span>A</span><span style="flex:1">Name</span><button style="width:40px;height:40px">Go</button></div>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('inset-mismatch: a menu item with left-aligned content is fine', opts, async () => {
+  const ok = '<a href="#" class="row" style="padding:0 12px;gap:12px"><span>i</span><span>Decks</span></a>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('tight-gap: icon touches the name', opts, async () => {
+  const bad = '<div class="row" style="padding:0 12px"><svg width="24" height="24"><rect width="24" height="24"/></svg><span style="margin-left:2px">Name</span></div>';
+  assert.deepEqual(await rules(bad), ['tight-gap']);
+});
+
+test('tight-gap: 12px between parts is fine', opts, async () => {
+  const ok = '<div class="row" style="padding:0 12px;gap:12px"><svg width="24" height="24"><rect width="24" height="24"/></svg><span>Name</span></div>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('wordy-block: a paragraph of 30 words', opts, async () => {
+  const bad = `<main style="padding-top:32px"><p>${'word '.repeat(30)}</p></main>`;
+  assert.deepEqual(await rules(bad), ['wordy-block']);
+});
+
+test('wordy-block: a result panel with two lines under the title', opts, async () => {
+  const bad = '<main style="padding-top:32px"><section><h1>Norsk is in.</h1><p>5 cards</p><p>No history, so all cards start new.</p><button>Study</button></section></main>';
+  assert.deepEqual(await rules(bad), ['wordy-block']);
+});
+
+test('wordy-block: buttons beside the text block count', opts, async () => {
+  const bad = '<main style="padding-top:32px"><section><div><h1>Norsk is done.</h1><p>6 cards in 1 minute.</p><p>Next card in 2 days.</p></div><div><button>Back</button></div></section></main>';
+  assert.deepEqual(await rules(bad), ['wordy-block']);
+});
+
+test('wordy-block: title, one line and buttons are fine', opts, async () => {
+  const ok = '<main style="padding-top:32px"><section><h1>Norsk is in.</h1><p>5 cards, progress kept</p><button>Study</button><button>Back</button></section></main>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('wordy-block: user content is not counted', opts, async () => {
+  const ok = `<main style="padding-top:32px"><div data-uicheck-user><p>${'word '.repeat(40)}</p></div></main>`;
+  assert.deepEqual(await rules(ok), []);
+});

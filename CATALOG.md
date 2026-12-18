@@ -156,3 +156,38 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 - **Cause:** No separator between the counts.
 - **Check:** manual.
 - **Fix:** Put a separator (·) between them, or drop the redundant one.
+
+## floating-block
+
+- **Symptom:** The main content sits alone in the middle of empty space. Nothing starts under the band or title.
+- **Cause:** An empty state or result is centred in the page with `align-content: center` or `margin: auto`.
+- **Check:** `audit` (inside `main`: more than 64px of space above and below the content, and the content fills under 60% of the height). A `main` that sits on a full-window drawing carries `data-uicheck-scene` and is skipped.
+- **Fix:** Start the content under the band, on the title's left edge. Do not centre it in the page.
+
+## button-lines
+
+- **Symptom:** A button shows its label on three rows or more (name, small fact, key hint).
+- **Cause:** Too many parts stacked in one button, or a narrow button that wraps its words.
+- **Check:** `audit` (lines of text inside a `button` or `[role=button]`; fails above 2).
+- **Fix:** Name, then one small fact. Drop the rest or widen the button.
+
+## inset-mismatch
+
+- **Symptom:** A list row has more room on the left than on the right. The action sits closer to the edge than the icon.
+- **Cause:** Different padding on the two sides, often one side patched for a small phone.
+- **Check:** `audit` (a row that fills its width: the left and right inner space differ by 4px or more).
+- **Fix:** Use one padding on both sides, in one rule.
+
+## tight-gap
+
+- **Symptom:** Icon, name, count or action in one row touch each other.
+- **Cause:** No `gap` between the parts, or a gap cut to fit a small phone.
+- **Check:** `audit` (flex rows: under 8px between neighbours that share a line).
+- **Fix:** Set `gap` to 8px or more. If the row is too tight, drop a part on phones.
+
+## wordy-block
+
+- **Symptom:** A result or empty state has a pile of small notes under its title. A block of text reads like a manual.
+- **Cause:** Each fact gets its own sentence. Help text sits next to the result it follows.
+- **Check:** `audit` (a text block over 25 words, or a panel with a title and buttons that has more than one line of text under the title). Skipped: user content (`data-uicheck-user`), dialogs and `data-uicheck-prose`.
+- **Fix:** Say it once. A result is a title, one line and the buttons. Move help behind a link.
