@@ -104,3 +104,13 @@ test('wordy-block: user content is not counted', opts, async () => {
   const ok = `<main style="padding-top:32px"><div data-uicheck-user><p>${'word '.repeat(40)}</p></div></main>`;
   assert.deepEqual(await rules(ok), []);
 });
+
+test('tap-target: a link stretched over its row is fine', opts, async () => {
+  const ok = '<div class="row" style="position:relative;padding:0 12px"><a href="#" style="font-size:16px" id="l">Norsk</a><style>#l::after{content:"";position:absolute;inset:0}</style></div>';
+  assert.deepEqual(await rules(ok, { touch: true }), []);
+});
+
+test('tap-target: a small link is flagged', opts, async () => {
+  const bad = '<div class="row" style="padding:0 12px"><a href="#" style="display:block">Norsk</a></div>';
+  assert.deepEqual(await rules(bad, { touch: true }), ['tap-target']);
+});

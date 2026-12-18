@@ -32,7 +32,7 @@ try {
       problems.push(...(await page.evaluate(inPage, vp.width, !!vp.hasTouch)));
       await page.evaluate(axeSrc);
       const axe = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }));
-      for (const v of axe.violations) problems.push({ rule: 'axe:' + v.id, msg: `${v.help} (${v.nodes.length}x, e.g. ${v.nodes[0].target.join(' ')})` });
+      for (const v of axe.violations) problems.push({ rule: 'axe:' + v.id, msg: `${v.help} (${v.nodes.length}x, e.g. ${v.nodes[0].target.join(' ')}: ${(v.nodes[0].any[0]?.message ?? '').slice(0, 120)})` });
       const kept = problems.filter((p) => !ignoreRules.has(p.rule));
       const where = mode.name === 'default' ? '' : ` ${mode.name}`;
       console.log(`${kept.length ? 'FAIL' : 'ok  '} ${name} ${vp.name} ${scheme}${where}`);

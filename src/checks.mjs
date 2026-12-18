@@ -14,6 +14,10 @@ export function inPage(vw, isTouch) {
     for (let p = el; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).display === 'contents') continue; const b = p.getBoundingClientRect(); if (b.width <= 1 && b.height <= 1) return true; }
     return false;
   };
+  const stretched = (el) => { // a link whose ::after covers a 44px box: the whole row is the hit area
+    const a = getComputedStyle(el, '::after');
+    return a.position === 'absolute' && parseFloat(a.width) >= 44 && parseFloat(a.height) >= 44;
+  };
   let n = 0;
   for (const el of document.body.querySelectorAll('*')) {
     if (hidden(el)) continue;
@@ -23,7 +27,7 @@ export function inPage(vw, isTouch) {
     if ((r.right > vw + 1 || r.left < -1) && !clipped(el) && n++ < 8) out.push({ rule: 'overflow', msg: `${label(el)} spans ${Math.round(r.left)}..${Math.round(r.right)} in a ${vw}px window` });
     const st = getComputedStyle(el);
     if (el.hasAttribute('data-uicheck-nocut') && el.scrollWidth > el.clientWidth + 1) out.push({ rule: 'cut-text', msg: `${label(el)} cuts "${el.textContent.trim().slice(0, 30)}"` });
-    if (isTouch && !el.closest('[aria-hidden=true], [inert]') && !tiny(el) && el.matches('button, a[href], [role=button], input:not([type=hidden]), select') && (r.width < 44 || r.height < 44) && !(el.matches('a') && st.display === 'inline')) out.push({ rule: 'tap-target', msg: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)}px ("${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)}")` });
+    if (isTouch && !el.closest('[aria-hidden=true], [inert]') && !tiny(el) && !stretched(el) && el.matches('button, a[href], [role=button], input:not([type=hidden]), select') && (r.width < 44 || r.height < 44) && !(el.matches('a') && st.display === 'inline')) out.push({ rule: 'tap-target', msg: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)}px ("${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)}")` });
   }
   if (isTouch) { // text-under-control: text box overlaps a control that is not its ancestor or descendant
     const onTop = (c, b = c.getBoundingClientRect()) => { // not covered by a dialog or sheet
@@ -140,7 +144,7 @@ export function inPage(vw, isTouch) {
   // wordy-block: a long block of text, or a panel with more than one line under its title.
   const user = (el) => el.closest('[data-uicheck-user], [contenteditable], input, textarea, pre, code');
   const inline = (el) => [...el.children].every((c) => /^inline/.test(getComputedStyle(c).display) || !shown(c));
-  const isText = (el) => shown(el) && !el.matches('h1, h2, h3, h4, h5, h6, button, [role=button], [role=heading], a, label, svg, script, style') && !el.closest('button, [role=button], svg, h1, h2, h3, h4, h5, h6, [role=heading]') && !/^inline/.test(getComputedStyle(el).display) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && inline(el);
+  const isText = (el) => shown(el) && !el.matches('h1, h2, h3, h4, h5, h6, button, [role=button], [role=heading], a, label, svg, script, style') && !el.closest('button, [role=button], svg, h1, h2, h3, h4, h5, h6, [role=heading], [aria-hidden=true]') && !/^inline/.test(getComputedStyle(el).display) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && inline(el);
   const words = (el) => (el.innerText || '').trim().split(/\s+/).filter(Boolean).length;
   for (const el of document.body.querySelectorAll('*')) {
     if (!isText(el) || user(el)) continue;
