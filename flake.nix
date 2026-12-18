@@ -52,7 +52,7 @@
         {
           static = run "uicheck-static" "static.mjs" "";
           audit = run "uicheck-audit" "audit.mjs" (
-            pkgs.lib.optionalString pkgs.stdenv.isLinux ''export CHROMIUM_PATH="''${CHROMIUM_PATH:-${pkgs.chromium}/bin/chromium}"''
+            pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''export CHROMIUM_PATH="''${CHROMIUM_PATH:-${pkgs.chromium}/bin/chromium}"''
           );
         }
       );
