@@ -33,12 +33,33 @@ nix run github:awalvie/uicheck#audit -- uicheck.json  # browser checks
 - `tokens`: the only file that may hold hex colours. Leave out to skip that rule.
 - `server`: command that starts the app. Leave out if the server runs already.
 - `audit.ignore`: rule ids to skip.
+- `walk`: a module that drives the page through its screens (see below). Leave out to check each of `urls`.
+- `audit.viewports`, `audit.schemes`: replace the default sizes and colour schemes.
+- `audit.chromeArgs`: extra Chromium flags, for example `--host-resolver-rules=MAP app.test 127.0.0.1` to open the app on a plain-http host name.
+- `shots.dir`: where `shots` writes (default `shots`).
 - Mark an element `data-uicheck-nocut` to fail if its text is cut.
+- Mark user content (a card, a note) `data-uicheck-user` so `wordy-block` skips it. Mark `main` content with `<main>`; `floating-block` needs it. Mark a `main` that sits on a full-window drawing `data-uicheck-scene` to skip that check.
+
+## Walk module
+
+`"walk": "app/tests/walk.mjs"` names a module. The audit runs it once per viewport, scheme and mode, in a fresh browser, and runs every check at each `state(name)` call.
+
+```js
+export const modes = [{ name: 'default' }, { name: 'http', host: 'app.test', initScript: '/* runs before the page */' }];
+export default async function walk({ page, base, mode, vp, scheme, state }) {
+  await page.goto(base);
+  await state('home');
+}
+```
+
+Flags `--viewport phone`, `--scheme dark` and `--mode <name>` run only that part.
+
+`nix run path:.#shots -- uicheck.json [--dark]` runs the same walk and writes one PNG per state and one contact sheet per viewport (1400px wide).
 
 ## What it checks
 
 - **static:** `viewport-fit=cover`, safe-area on fixed bottom bars, raw hex colours, unguarded `randomUUID` and `crypto.subtle`, `text-wrap: balance` with nowrap.
-- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations.
+- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations, and `floating-block`, `button-lines`, `inset-mismatch`, `tight-gap`, `wordy-block` (limits: 64px, 2 lines, 4px, 8px, 25 words).
 
 ## How to review a UI
 

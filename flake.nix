@@ -20,7 +20,10 @@
           packages = [
             pkgs.nodejs_22
             pkgs.just
-          ];
+          ]
+          # The browser tests need Chromium. Linux only.
+          ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.chromium ];
+          shellHook = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''export CHROMIUM_PATH="${pkgs.chromium}/bin/chromium"'';
         };
       });
 
@@ -39,6 +42,7 @@
               mkdir -p $out/lib && cp -r src node_modules package.json $out/lib/
             '';
           };
+          chromium = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''export CHROMIUM_PATH="''${CHROMIUM_PATH:-${pkgs.chromium}/bin/chromium}"'';
           run =
             name: script: extra:
             pkgs.writeShellApplication {
@@ -51,9 +55,8 @@
         in
         {
           static = run "uicheck-static" "static.mjs" "";
-          audit = run "uicheck-audit" "audit.mjs" (
-            pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''export CHROMIUM_PATH="''${CHROMIUM_PATH:-${pkgs.chromium}/bin/chromium}"''
-          );
+          audit = run "uicheck-audit" "audit.mjs" chromium;
+          shots = run "uicheck-shots" "shots.mjs" chromium;
         }
       );
 
@@ -65,6 +68,10 @@
         audit = {
           type = "app";
           program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.audit}/bin/uicheck-audit";
+        };
+        shots = {
+          type = "app";
+          program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.shots}/bin/uicheck-shots";
         };
       });
 

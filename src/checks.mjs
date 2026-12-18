@@ -1,0 +1,167 @@
+// Checks that run inside the page. `inPage` must stay self-contained: it is sent to the browser as text.
+export function inPage(vw, isTouch) {
+  const out = [];
+  const label = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/)[0] : '');
+  const hidden = (el) => { const s = getComputedStyle(el); return s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0; };
+  const clipped = (el) => { // inside a scroll or clip box that hides it on purpose
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (/(auto|scroll|hidden|clip)/.test(s.overflowX)) { const r = p.getBoundingClientRect(); if (r.right <= vw + 1 && r.left >= -1) return true; }
+    }
+    return false;
+  };
+  const tiny = (el) => { // a screen-reader-only box: a 1px parent that clips its children
+    for (let p = el; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).display === 'contents') continue; const b = p.getBoundingClientRect(); if (b.width <= 1 && b.height <= 1) return true; }
+    return false;
+  };
+  let n = 0;
+  for (const el of document.body.querySelectorAll('*')) {
+    if (hidden(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const pos = getComputedStyle(el).position;
+    if ((r.right > vw + 1 || r.left < -1) && !clipped(el) && n++ < 8) out.push({ rule: 'overflow', msg: `${label(el)} spans ${Math.round(r.left)}..${Math.round(r.right)} in a ${vw}px window` });
+    const st = getComputedStyle(el);
+    if (el.hasAttribute('data-uicheck-nocut') && el.scrollWidth > el.clientWidth + 1) out.push({ rule: 'cut-text', msg: `${label(el)} cuts "${el.textContent.trim().slice(0, 30)}"` });
+    if (isTouch && !el.closest('[aria-hidden=true], [inert]') && !tiny(el) && el.matches('button, a[href], [role=button], input:not([type=hidden]), select') && (r.width < 44 || r.height < 44) && !(el.matches('a') && st.display === 'inline')) out.push({ rule: 'tap-target', msg: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)}px ("${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)}")` });
+  }
+  if (isTouch) { // text-under-control: text box overlaps a control that is not its ancestor or descendant
+    const onTop = (c, b = c.getBoundingClientRect()) => { // not covered by a dialog or sheet
+      const x = Math.min(Math.max(b.left + b.width / 2, 0), vw - 1), y = Math.min(Math.max(b.top + b.height / 2, 0), innerHeight - 1);
+      const top = document.elementFromPoint(x, y);
+      return !top || c.contains(top) || top.contains(c);
+    };
+    const ctl = [...document.body.querySelectorAll('button, a[href], [role=button]')].filter((c) => !hidden(c) && c.getBoundingClientRect().width && onTop(c));
+    let k = 0;
+    for (const el of document.body.querySelectorAll('*')) {
+      if (hidden(el) || el.children.length || !el.textContent.trim() || el.closest('[aria-hidden=true], [inert]')) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const t = rg.getBoundingClientRect(); // the text itself, not the box
+      if (!onTop(el, t)) continue; // covered by a dialog or sheet
+      for (const c of ctl) {
+        if (c.contains(el) || el.contains(c)) continue;
+        const b = c.getBoundingClientRect();
+        if (t.left < b.right - 1 && t.right > b.left + 1 && t.top < b.bottom - 1 && t.bottom > b.top + 1 && k++ < 8) out.push({ rule: 'text-under-control', msg: `"${el.textContent.trim().slice(0, 30)}" runs under ${label(c)}` });
+      }
+    }
+  }
+
+  // ---- checks on layout and words ----
+  const seen = new Set();
+  const add = (rule, msg) => { const k = rule + msg; if (!seen.has(k)) { seen.add(k); out.push({ rule, msg }); } };
+  const shown = (el) => !hidden(el) && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+  const kids = (el) => [...el.children].filter((c) => shown(c) && getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed');
+  const alpha = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? +p[3] : 1; };
+  const boxed = (el) => {
+    const s = getComputedStyle(el);
+    if (alpha(s.backgroundColor) > 0.05 || s.backgroundImage !== 'none' || (s.boxShadow !== 'none' && s.boxShadow !== '')) return true;
+    return ['Top', 'Right', 'Bottom', 'Left'].some((d) => parseFloat(s['border' + d + 'Width']) > 0 && alpha(s['border' + d + 'Color']) > 0.05);
+  };
+  const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+  const union = (a, b) => (!a ? b : !b ? a : { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) });
+  // The part of an element a person sees: its box if it is drawn, else its text and drawings.
+  const visual = (el) => {
+    if (!shown(el)) return null;
+    if (boxed(el) || el.matches('img, svg, canvas, video, input, select, textarea, hr')) return box(el.getBoundingClientRect());
+    let u = null;
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3 && n.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); u = union(u, box(rg.getBoundingClientRect())); }
+      else if (n.nodeType === 1) u = union(u, visual(n));
+    }
+    return u;
+  };
+  const flatKids = (el) => kids(el).map((c) => ({ el: c, v: visual(c), grow: parseFloat(getComputedStyle(c).flexGrow) > 0 })).filter((x) => x.v).sort((a, b) => a.v.left - b.v.left);
+
+  // floating-block: the main content has empty space above and below it.
+  const main = document.querySelector('main, [role=main], [data-uicheck-main]');
+  if (main && shown(main) && !main.hasAttribute('data-uicheck-scene')) {
+    let node = main;
+    while (kids(node).length === 1 && !boxed(kids(node)[0])) node = kids(node)[0];
+    const items = kids(node).map((c) => ({ el: c, v: visual(c) })).filter((x) => x.v).sort((a, b) => a.v.top - b.v.top);
+    const nr = main.getBoundingClientRect();
+    if (items.length) {
+      let band = null;
+      let rest = items;
+      if (items.length > 1 && items[0].v.right - items[0].v.left >= 0.8 * nr.width && items[0].v.bottom - items[0].v.top <= 0.35 * nr.height) { band = items[0]; rest = items.slice(1); }
+      const c = rest.reduce((u, x) => union(u, x.v), null);
+      const top = band ? band.v.bottom : nr.top;
+      const bottom = Math.min(nr.bottom, innerHeight);
+      const topGap = c.top - top;
+      const bottomGap = bottom - c.bottom;
+      if (topGap > 64 && bottomGap > 64 && c.bottom - c.top < 0.6 * (bottom - top)) add('floating-block', `content sits ${Math.round(topGap)}px under the top and ${Math.round(bottomGap)}px above the bottom, alone in empty space`);
+    }
+  }
+
+  // button-lines: a button's text on more than 2 lines.
+  for (const b of document.body.querySelectorAll('button, [role=button]')) {
+    if (!shown(b)) continue;
+    const tops = [];
+    const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.textContent.trim() || (t.parentElement.closest('svg') || hidden(t.parentElement))) continue;
+      const rg = document.createRange(); rg.selectNodeContents(t);
+      for (const r of rg.getClientRects()) if (r.width && r.height) tops.push((r.top + r.bottom) / 2);
+    }
+    tops.sort((a, b) => a - b);
+    const lines = tops.reduce((n, y, i) => (i === 0 || y - tops[i - 1] > 6 ? n + 1 : n), 0);
+    if (lines > 2) add('button-lines', `${label(b)} shows its text on ${lines} lines ("${b.textContent.trim().replace(/\s+/g, ' ').slice(0, 30)}")`);
+  }
+
+  // Rows: flex rows and grid rows with two or more parts side by side.
+  for (const row of document.body.querySelectorAll('*')) {
+    const s = getComputedStyle(row);
+    const isFlex = /flex/.test(s.display) && /^row/.test(s.flexDirection) && s.flexWrap === 'nowrap';
+    const isGrid = /grid/.test(s.display);
+    if (!(isFlex || isGrid) || !shown(row)) continue;
+    const rr = row.getBoundingClientRect();
+    if (rr.height > 160) continue;
+    const parts = flatKids(row);
+    if (parts.length < 2) continue;
+    if (isGrid && !parts.slice(1).every((p, i) => p.v.left >= parts[i].v.right - 1 && Math.min(p.v.bottom, parts[i].v.bottom) > Math.max(p.v.top, parts[i].v.top))) continue;
+    // tight-gap: parts side by side with under 8px between them.
+    for (let i = 1; i < parts.length; i++) {
+      const a = parts[i - 1].v, b = parts[i].v;
+      const gap = b.left - a.right;
+      if (gap < 8 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) add('tight-gap', `${label(parts[i - 1].el)} and ${label(parts[i].el)} are ${Math.round(gap)}px apart in ${label(row)}`);
+    }
+    // inset-mismatch: the row's inner space on the left and on the right. A part that grows, or a grid cell, counts by its box.
+    const fills = isGrid || parts.some((p) => p.grow) || s.justifyContent === 'space-between';
+    if (fills && rr.width >= 200 && (boxed(row) || row.matches('li, [role=row], [role=option], [role=listitem], a, button'))) {
+      const edge = (p, side) => (p.grow || isGrid ? p.el.getBoundingClientRect()[side] : p.v[side]);
+      const first = parts[0], last = parts.reduce((m, p) => (p.v.right > m.v.right ? p : m), parts[0]);
+      const left = edge(first, 'left') - rr.left;
+      const right = rr.right - edge(last, 'right');
+      if (Math.abs(left - right) >= 4) add('inset-mismatch', `${label(row)} has ${Math.round(left)}px inside on the left and ${Math.round(right)}px on the right`);
+    }
+  }
+
+  // wordy-block: a long block of text, or a panel with more than one line under its title.
+  const user = (el) => el.closest('[data-uicheck-user], [contenteditable], input, textarea, pre, code');
+  const inline = (el) => [...el.children].every((c) => /^inline/.test(getComputedStyle(c).display) || !shown(c));
+  const isText = (el) => shown(el) && !el.matches('h1, h2, h3, h4, h5, h6, button, [role=button], [role=heading], a, label, svg, script, style') && !el.closest('button, [role=button], svg, h1, h2, h3, h4, h5, h6, [role=heading]') && !/^inline/.test(getComputedStyle(el).display) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && inline(el);
+  const words = (el) => (el.innerText || '').trim().split(/\s+/).filter(Boolean).length;
+  for (const el of document.body.querySelectorAll('*')) {
+    if (!isText(el) || user(el)) continue;
+    const w = words(el);
+    if (w > 25) add('wordy-block', `${label(el)} has ${w} words ("${el.innerText.trim().slice(0, 30)}...")`);
+  }
+  for (const h of document.body.querySelectorAll('h1, h2, [role=heading][aria-level="1"], [role=heading][aria-level="2"]')) {
+    if (!shown(h) || user(h) || h.closest('dialog, [role=dialog], [role=alertdialog], [data-uicheck-prose]')) continue;
+    let panel = h.parentElement;
+    if (panel && kids(panel).length === 1 && panel.parentElement) panel = panel.parentElement;
+    if (!panel || panel === document.body) continue;
+    const ctl = (e) => e.querySelectorAll('button, [role=button], a[href]').length;
+    // The buttons may sit next to the text block, not inside it.
+    if (!ctl(panel) && panel.parentElement && panel.parentElement !== document.body && !panel.parentElement.matches('main, [role=main]')) panel = panel.parentElement;
+    if (panel.contains(main) && panel !== main) continue;
+    const lines = [...panel.querySelectorAll('*')].filter((e) => isText(e) && !user(e) && !e.closest('li, dt, dd, table, nav'));
+    const buttons = panel.querySelectorAll('button, [role=button], a[href]').length;
+    if (!buttons) continue;
+    const lone = lines.filter((e) => !lines.some((o) => o !== e && e.contains(o)));
+    if (lone.length > 1) add('wordy-block', `the panel under "${h.textContent.trim().slice(0, 30)}" has ${lone.length} lines of text; a title, one line and buttons is the most`);
+  }
+  if (document.documentElement.scrollWidth > vw + 1) out.push({ rule: 'overflow', msg: `page scrollWidth ${document.documentElement.scrollWidth} > ${vw}` });
+  return out;
+}
