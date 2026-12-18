@@ -59,6 +59,27 @@ export function check(dir, config = loadConfig(dir)) {
       }
     }
 
+    // insecure-context: secure-only APIs need a guard in the same file
+    if (/\.(tsx?|jsx?|svelte|vue)$/.test(f) && !/typeof\s+crypto\.randomUUID|isSecureContext/.test(t)) {
+      for (const m of t.matchAll(/\brandomUUID\s*\(|\bcrypto\.subtle\b/g)) {
+        add(f, lineOf(t, m.index), 'insecure-context', `${m[0].replace(/\s*\($/, '')} fails over plain http; add a fallback or an isSecureContext guard`);
+      }
+    }
+
+    // balance-nowrap: text-wrap balance|pretty turns wrapping back on after nowrap
+    if (/\.(css|scss)$/.test(f)) {
+      const sel = new Map();
+      for (const m of t.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const key = m[1].trim().split('\n').pop();
+        const e = sel.get(key) ?? { wrap: false, one: false, at: 0 };
+        const at = lineOf(t, m.index + m[1].length);
+        if (/text-wrap\s*:\s*(balance|pretty)/.test(m[2])) { e.wrap = true; e.at = at; }
+        if (/white-space\s*:\s*nowrap|text-overflow\s*:\s*ellipsis/.test(m[2])) e.one = true;
+        sel.set(key, e);
+      }
+      for (const [key, e] of sel) if (e.wrap && e.one) add(f, e.at, 'balance-nowrap', `"${key}" sets text-wrap balance|pretty and nowrap/ellipsis; use text-wrap-style`);
+    }
+
     // raw-hex: no hex colours outside the tokens file
     if (tokens && path.resolve(f) !== tokens) {
       for (const m of t.matchAll(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g)) {

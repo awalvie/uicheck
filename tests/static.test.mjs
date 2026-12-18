@@ -10,3 +10,5 @@ test('good project has no findings', () => assert.deepEqual(rules('good'), []));
 test('viewport without viewport-fit=cover', () => assert.deepEqual(rules('bad-viewport'), ['safe-area:index.html:1']));
 test('fixed bottom rule without the inset', () => assert.deepEqual(rules('bad-bottom'), ['safe-area:src/app.css:1']));
 test('raw hex outside the tokens file', () => assert.deepEqual(rules('bad-hex'), ['raw-hex:src/app.css:1']));
+test('randomUUID without a guard', () => assert.deepEqual(rules('bad-secure'), ['insecure-context:src/id.ts:1']));
+test('text-wrap balance with nowrap', () => assert.deepEqual(rules('bad-balance'), ['balance-nowrap:src/app.css:1']));

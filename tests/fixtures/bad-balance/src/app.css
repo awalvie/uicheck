@@ -1,0 +1,5 @@
+.title {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-wrap: balance;
+}

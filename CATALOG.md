@@ -56,7 +56,7 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 
 - **Symptom:** Three boxes inside each other on a phone. Little room left for content.
 - **Cause:** Card in a panel in a page, each with border and padding.
-- **Check:** manual.
+- **Check:** manual. Shoot a phone and count the borders between the edge and the text.
 - **Fix:** Drop borders and padding of the outer levels on small screens.
 
 ## plural
@@ -100,3 +100,59 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 - **Cause:** Files served from the Nix store all have mtime 1970. `Last-Modified` and the ETag never change, so browsers revalidate and get 304.
 - **Check:** `audit` (fails if the page's `Last-Modified` is before 2000).
 - **Fix:** Serve a copy dated at start (banki, `flake.nix`), or send `Cache-Control: no-cache` for `index.html`.
+
+## insecure-context
+
+- **Symptom:** Import or save fails only when the site opens over plain http on a LAN or tailnet name. The error is vague.
+- **Cause:** `crypto.randomUUID`, `crypto.subtle`, OPFS, clipboard and service workers exist only in secure contexts (https or localhost).
+- **Check:** `static` (flags `randomUUID(` and `crypto.subtle` in a file with no `typeof crypto.randomUUID` or `isSecureContext` guard).
+- **Fix:** Fall back (UUID from `getRandomValues`, a small pure SHA-1). Test the app over http on a host that is not localhost.
+
+## orphan-line
+
+- **Symptom:** One short status line floats top-left above centred content. It reads as a leftover.
+- **Cause:** A page-level message styled as plain text.
+- **Check:** manual.
+- **Fix:** Show page-level messages in one full-width notice component with an icon.
+
+## text-under-control
+
+- **Symptom:** On a small phone, text forced to one line (nowrap) slides under a button next to it.
+- **Cause:** The text cannot wrap and has no room reserved.
+- **Check:** `audit` (phone sizes: text overlaps a button, link or `[role=button]` that is not its parent or child).
+- **Fix:** Use shorter words on phone, let the text wrap, or give it `min-width: 0` and reserve room.
+
+## tree-indent
+
+- **Symptom:** Sub-items indent the wrong way or unevenly. A child label starts left of its parent label.
+- **Cause:** The gap for the expand arrow is dropped on some rows.
+- **Check:** manual. Compare the x of a child label with its parent label at every width.
+- **Fix:** Use one indent token. Leaf rows keep the alignment without an empty gap.
+
+## balance-nowrap
+
+- **Symptom:** A title meant to cut with "…" wraps over many lines.
+- **Cause:** `text-wrap: balance` (a shorthand) after `white-space: nowrap` turns wrapping back on.
+- **Check:** `static` (a rule, or one selector in a file, that sets `text-wrap: balance|pretty` with `white-space: nowrap` or `text-overflow: ellipsis`).
+- **Fix:** Use `text-wrap-style: balance`, or drop balance where text must stay on one line.
+
+## stale-counts
+
+- **Symptom:** Counts on a list screen stay old after actions elsewhere or on a new day.
+- **Cause:** Derived counts are read once and kept.
+- **Check:** manual.
+- **Fix:** Read the counts again when the screen opens or the app regains focus.
+
+## icon-spill
+
+- **Symptom:** A shape in an app or README icon pokes past the rounded corners of the box.
+- **Cause:** The drawing is not clipped to the box.
+- **Check:** manual. Render the SVG on white at 96px and look.
+- **Fix:** Clip the drawing to the rounded rect with `clipPath`.
+
+## joined-counts
+
+- **Symptom:** Two counts side by side read as one phrase, for example "Nothing due 6 new".
+- **Cause:** No separator between the counts.
+- **Check:** manual.
+- **Fix:** Put a separator (·) between them, or drop the redundant one.

@@ -37,8 +37,17 @@ nix run github:awalvie/uicheck#audit -- uicheck.json  # browser checks
 
 ## What it checks
 
-- **static:** `viewport-fit=cover`, safe-area on fixed bottom bars, raw hex colours.
-- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), axe-core violations.
+- **static:** `viewport-fit=cover`, safe-area on fixed bottom bars, raw hex colours, unguarded `randomUUID` and `crypto.subtle`, `text-wrap: balance` with nowrap.
+- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations.
+
+## How to review a UI
+
+- Shoot the app as real users open it: the real host over plain http, first visit, no data, on a phone. Not only localhost with data.
+- Look at every shot at full size. Ask what looks off. Do not only measure rules.
+- Use a fresh reviewer who did not write the code. List findings first. Fix after.
+- Review every state: empty, error, long text, dark.
+- After each deploy, check that the browser got the new build (`Cache-Control: no-cache` on HTML).
+- Put each bug that is universal into `CATALOG.md`, with a check if one can catch it.
 
 ## Develop
 

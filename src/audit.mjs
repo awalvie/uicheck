@@ -40,6 +40,22 @@ function inPage(vw, isTouch) {
     if (el.hasAttribute('data-uicheck-nocut') && el.scrollWidth > el.clientWidth + 1) out.push({ rule: 'cut-text', msg: `${label(el)} cuts "${el.textContent.trim().slice(0, 30)}"` });
     if (isTouch && el.matches('button, a[href], [role=button], input:not([type=hidden]), select') && (r.width < 44 || r.height < 44) && !(el.matches('a') && st.display === 'inline')) out.push({ rule: 'tap-target', msg: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)}px ("${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)}")` });
   }
+  if (isTouch) { // text-under-control: text box overlaps a control that is not its ancestor or descendant
+    const ctl = [...document.body.querySelectorAll('button, a[href], [role=button]')].filter((c) => !hidden(c) && c.getBoundingClientRect().width);
+    let k = 0;
+    for (const el of document.body.querySelectorAll('*')) {
+      if (hidden(el) || el.children.length || !el.textContent.trim()) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const t = rg.getBoundingClientRect(); // the text itself, not the box
+      for (const c of ctl) {
+        if (c.contains(el) || el.contains(c)) continue;
+        const b = c.getBoundingClientRect();
+        if (t.left < b.right - 1 && t.right > b.left + 1 && t.top < b.bottom - 1 && t.bottom > b.top + 1 && k++ < 8) out.push({ rule: 'text-under-control', msg: `"${el.textContent.trim().slice(0, 30)}" runs under ${label(c)}` });
+      }
+    }
+  }
   if (document.documentElement.scrollWidth > vw + 1) out.push({ rule: 'overflow', msg: `page scrollWidth ${document.documentElement.scrollWidth} > ${vw}` });
   return out;
 }
