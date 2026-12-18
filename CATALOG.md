@@ -93,3 +93,10 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 - **Cause:** Hex colours used in components, not tokens.
 - **Check:** `static` (needs `tokens` in `uicheck.json`).
 - **Fix:** Add a token. Use `var(--token)`.
+
+## stale-cache
+
+- **Symptom:** A phone (most of all an iOS home-screen web app) keeps the old version after a deploy.
+- **Cause:** Files served from the Nix store all have mtime 1970. `Last-Modified` and the ETag never change, so browsers revalidate and get 304.
+- **Check:** `audit` (fails if the page's `Last-Modified` is before 2000).
+- **Fix:** Serve a copy dated at start (banki, `flake.nix`), or send `Cache-Control: no-cache` for `index.html`.

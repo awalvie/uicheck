@@ -72,6 +72,13 @@ process.on('exit', stop);
 let total = 0;
 try {
   await waitFor(base);
+  for (const u of urls) {
+    const lm = (await fetch(new URL(u, base))).headers.get('last-modified');
+    if (lm && new Date(lm).getFullYear() < 2000 && !ignoreRules.has('stale-cache')) {
+      console.log(`FAIL ${u} headers\n     [stale-cache] Last-Modified is ${lm}; browsers keep the old version  (see CATALOG.md#stale-cache)`);
+      total++;
+    }
+  }
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
   for (const u of urls) for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
     const page = await browser.newPage();

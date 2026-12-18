@@ -38,7 +38,7 @@ nix run github:awalvie/uicheck#audit -- uicheck.json  # browser checks
 ## What it checks
 
 - **static:** `viewport-fit=cover`, safe-area on fixed bottom bars, raw hex colours.
-- **audit:** at 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), axe-core violations.
+- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), axe-core violations.
 
 ## Develop
 
