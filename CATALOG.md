@@ -1,0 +1,95 @@
+# Catalog
+
+One entry per universal UI bug. The id matches the id in the check output.
+Add a new entry when you find a bug that other apps can have. Add a check if you can.
+
+## safe-area
+
+- **Symptom:** Bar or button sits under the iPhone home line or notch.
+- **Cause:** Viewport has no `viewport-fit=cover`, or a fixed bottom bar has no `env(safe-area-inset-bottom)`.
+- **Check:** `static` (viewport tag, fixed + bottom CSS rule).
+- **Fix:** Add `viewport-fit=cover`. Pad the bar with `env(safe-area-inset-bottom)`.
+
+## cut-text
+
+- **Symptom:** A count shows as "1…" instead of "143 new".
+- **Cause:** `text-overflow: ellipsis` on a box that is too narrow for the number.
+- **Check:** `audit` (only on elements marked `data-uicheck-nocut`).
+- **Fix:** Never cut counts. Give the box `flex-shrink: 0` or shorten the label.
+
+## overflow
+
+- **Symptom:** Page is wider than the phone and scrolls sideways.
+- **Cause:** Long word, header that does not shrink, or grid child with no `min-width: 0`.
+- **Check:** `audit` (element rects against the window, at 393, 768 and 1440 px).
+- **Fix:** Add `min-width: 0`, `overflow-wrap: anywhere`, or let the header wrap.
+
+## focus-lost
+
+- **Symptom:** After a dialog or sheet closes, focus falls to `<body>`. When a sheet opens, focus stays behind it.
+- **Cause:** The opener is removed or not restored. The sheet takes no focus.
+- **Check:** manual.
+- **Fix:** Restore focus to the opener on close. Move focus into the sheet on open.
+
+## toast-covers
+
+- **Symptom:** A toast hides a button in an open sheet.
+- **Cause:** Toast and sheet use the same screen edge and z-index.
+- **Check:** manual.
+- **Fix:** Offset the toast above open sheets, or show it in the sheet.
+
+## key-types-in-field
+
+- **Symptom:** A shortcut key opens a field and the key is typed into it.
+- **Cause:** The key event is not stopped before focus moves.
+- **Check:** manual.
+- **Fix:** Call `preventDefault()` on the shortcut key.
+
+## esc-double
+
+- **Symptom:** Esc closes a dialog and also runs the screen's own Esc action.
+- **Cause:** The key event bubbles to a global handler.
+- **Check:** manual.
+- **Fix:** Stop the event in the dialog, or skip the global handler while a dialog is open.
+
+## nested-boxes
+
+- **Symptom:** Three boxes inside each other on a phone. Little room left for content.
+- **Cause:** Card in a panel in a page, each with border and padding.
+- **Check:** manual.
+- **Fix:** Drop borders and padding of the outer levels on small screens.
+
+## plural
+
+- **Symptom:** "1 cards".
+- **Cause:** The count is put in text with no plural rule.
+- **Check:** manual (grep for `} cards`, or use `Intl.PluralRules`).
+- **Fix:** Use one `plural(n, one, other)` helper for all counts.
+
+## console-error
+
+- **Symptom:** The console shows errors for things that are expected (bad file, no permission).
+- **Cause:** `console.error` used for handled cases.
+- **Check:** `audit` (fails on any console error on load).
+- **Fix:** Show the error to the user. Log only real bugs.
+
+## tap-target
+
+- **Symptom:** Buttons are hard to hit on a phone.
+- **Cause:** Target under 44 by 44 px.
+- **Check:** `audit` (phone size, buttons and links).
+- **Fix:** Raise `min-height` and `min-width` to 44px, or pad the hit area.
+
+## contrast
+
+- **Symptom:** Text is hard to read, for example on a drawing or in dark mode.
+- **Cause:** Text colour is too close to the colour behind it.
+- **Check:** `audit` (axe `color-contrast`, light and dark). Text on images: manual.
+- **Fix:** Use a text token with enough contrast. Put a plain backing behind text on a drawing.
+
+## raw-hex
+
+- **Symptom:** Colours differ between screens. Dark mode misses some.
+- **Cause:** Hex colours used in components, not tokens.
+- **Check:** `static` (needs `tokens` in `uicheck.json`).
+- **Fix:** Add a token. Use `var(--token)`.
