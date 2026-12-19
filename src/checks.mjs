@@ -220,7 +220,10 @@ export function inPage(vw, isTouch) {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.trim() && plain(n)) parts.push(n.textContent.trim());
     const text = parts.join(' ');
     const w = text.split(/\s+/).filter(Boolean).length;
-    const sentences = text.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim()).length;
+    const chunks = text.split(/[.!?]+(?:\s|$)/).map((x) => x.trim()).filter(Boolean);
+    const endsWithStop = /[.!?]\s*$/.test(text);
+    // A sentence ends with a stop. A short loose tail ("Version 0.1.0") is a label, not a sentence.
+    const sentences = endsWithStop ? chunks.length : chunks.length - 1 + (chunks.length && chunks.at(-1).split(/\s+/).length >= 4 ? 1 : 0);
     if (sentences > 2 || w > 20) add('wordy-block', `the panel under "${h.textContent.trim().slice(0, 30)}" has ${sentences} sentences and ${w} words; a title, one short line and buttons is the aim (2 sentences or 20 words at most)`);
   }
   if (document.documentElement.scrollWidth > vw + 1) out.push({ rule: 'overflow', msg: `page scrollWidth ${document.documentElement.scrollWidth} > ${vw}` });
