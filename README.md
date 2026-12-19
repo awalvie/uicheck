@@ -36,9 +36,10 @@ nix run github:awalvie/uicheck#audit -- uicheck.json  # browser checks
 - `walk`: a module that drives the page through its screens (see below). Leave out to check each of `urls`.
 - `audit.viewports`, `audit.schemes`: replace the default sizes and colour schemes.
 - `audit.chromeArgs`: extra Chromium flags, for example `--host-resolver-rules=MAP app.test 127.0.0.1` to open the app on a plain-http host name.
-- `shots.dir`: where `shots` writes (default `shots`).
+- `shots.dir`: where `shots` writes, inside the project (default `shots`). It is emptied first.
+- The server's output goes to a log file in the temp folder. A wait of over 10 minutes names it in the error.
 - Mark an element `data-uicheck-nocut` to fail if its text is cut.
-- Mark user content (a card, a note) `data-uicheck-user` so `wordy-block` skips it. Mark `main` content with `<main>`; `floating-block` needs it. Mark a `main` that sits on a full-window drawing `data-uicheck-scene` to skip that check.
+- Mark user content (a card, a note) `data-uicheck-user` so `wordy-block` skips it. Mark `main` content with `<main>`; `floating-block` needs it. Mark a `main` that sits on a full-window drawing `data-uicheck-scene="centred"` and its panel `data-uicheck-panel`: the panel must sit within 10% of the middle. `data-uicheck-scene="free"` skips the check.
 
 ## Walk module
 
@@ -59,7 +60,7 @@ Flags `--viewport phone`, `--scheme dark` and `--mode <name>` run only that part
 ## What it checks
 
 - **static:** `viewport-fit=cover`, safe-area on fixed bottom bars, raw hex colours, unguarded `randomUUID` and `crypto.subtle`, `text-wrap: balance` with nowrap.
-- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations, and `floating-block`, `button-lines`, `inset-mismatch`, `tight-gap`, `wordy-block` (limits: 64px, 2 lines, 4px, 8px, 25 words).
+- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations, and `floating-block`, `button-lines`, `inset-mismatch`, `tight-gap`, `wordy-block` (limits: 64px, 2 lines, 4px, 8px; a text block over 25 words; a panel with a title and buttons over 2 sentences or 20 words).
 
 ## How to review a UI
 

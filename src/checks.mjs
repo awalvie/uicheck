@@ -76,25 +76,38 @@ export function inPage(vw, isTouch) {
     }
     return u;
   };
-  const flatKids = (el) => kids(el).map((c) => ({ el: c, v: visual(c), grow: parseFloat(getComputedStyle(c).flexGrow) > 0 })).filter((x) => x.v).sort((a, b) => a.v.left - b.v.left);
+  const flatKids = (el, withAbsolute = false) => (withAbsolute ? [...el.children].filter(shown) : kids(el)).map((c) => ({ el: c, v: visual(c), grow: parseFloat(getComputedStyle(c).flexGrow) > 0 })).filter((x) => x.v).sort((a, b) => a.v.left - b.v.left);
 
   // floating-block: the main content has empty space above and below it.
   const main = document.querySelector('main, [role=main], [data-uicheck-main]');
-  if (main && shown(main) && !main.hasAttribute('data-uicheck-scene')) {
+  const floating = () => {
     let node = main;
     while (kids(node).length === 1 && !boxed(kids(node)[0])) node = kids(node)[0];
     const items = kids(node).map((c) => ({ el: c, v: visual(c) })).filter((x) => x.v).sort((a, b) => a.v.top - b.v.top);
     const nr = main.getBoundingClientRect();
-    if (items.length) {
-      let band = null;
-      let rest = items;
-      if (items.length > 1 && items[0].v.right - items[0].v.left >= 0.8 * nr.width && items[0].v.bottom - items[0].v.top <= 0.35 * nr.height) { band = items[0]; rest = items.slice(1); }
-      const c = rest.reduce((u, x) => union(u, x.v), null);
-      const top = band ? band.v.bottom : nr.top;
-      const bottom = Math.min(nr.bottom, innerHeight);
-      const topGap = c.top - top;
-      const bottomGap = bottom - c.bottom;
-      if (topGap > 64 && bottomGap > 64 && c.bottom - c.top < 0.6 * (bottom - top)) add('floating-block', `content sits ${Math.round(topGap)}px under the top and ${Math.round(bottomGap)}px above the bottom, alone in empty space`);
+    if (!items.length) return;
+    let band = null;
+    let rest = items;
+    if (items.length > 1 && items[0].v.right - items[0].v.left >= 0.8 * nr.width && items[0].v.bottom - items[0].v.top <= 0.35 * nr.height) { band = items[0]; rest = items.slice(1); }
+    const c = rest.reduce((u, x) => union(u, x.v), null);
+    const top = band ? band.v.bottom : nr.top;
+    const bottom = Math.min(nr.bottom, innerHeight);
+    const topGap = c.top - top;
+    const bottomGap = bottom - c.bottom;
+    if (topGap > 64 && bottomGap > 64 && c.bottom - c.top < 0.6 * (bottom - top)) add('floating-block', `content sits ${Math.round(topGap)}px under the top and ${Math.round(bottomGap)}px above the bottom, alone in empty space`);
+  };
+  if (main && shown(main)) {
+    // data-uicheck-scene="free": the content moves on a drawing (skip). "centred": a panel on a drawing, which must sit in the middle.
+    const scene = main.getAttribute('data-uicheck-scene');
+    const panel = scene === 'centred' ? main.querySelector('[data-uicheck-panel]') : null;
+    if (scene === null || (scene === 'centred' && !panel)) floating();
+    else if (scene === 'centred') {
+      const mr = main.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+      if (pr.height >= 0.9 * mr.height) floating(); // on a phone the panel is the whole screen
+      else {
+        const off = (pr.top + pr.bottom) / 2 - (mr.top + mr.bottom) / 2;
+        if (Math.abs(off) > 0.1 * mr.height) add('floating-block', `the panel sits ${Math.round(Math.abs(off))}px ${off < 0 ? 'above' : 'below'} the middle of its scene`);
+      }
     }
   }
 
@@ -104,7 +117,7 @@ export function inPage(vw, isTouch) {
     const tops = [];
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      if (!t.textContent.trim() || (t.parentElement.closest('svg') || hidden(t.parentElement))) continue;
+      if (!t.textContent.trim() || t.parentElement.closest('svg') || hidden(t.parentElement) || tiny(t.parentElement)) continue;
       const rg = document.createRange(); rg.selectNodeContents(t);
       for (const r of rg.getClientRects()) if (r.width && r.height) tops.push((r.top + r.bottom) / 2);
     }
@@ -128,13 +141,16 @@ export function inPage(vw, isTouch) {
     for (let i = 1; i < parts.length; i++) {
       const a = parts[i - 1].v, b = parts[i].v;
       const gap = b.left - a.right;
-      if (gap < 8 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) add('tight-gap', `${label(parts[i - 1].el)} and ${label(parts[i].el)} are ${Math.round(gap)}px apart in ${label(row)}`);
+      if (gap >= 0 && gap < 8 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) add('tight-gap', `${label(parts[i - 1].el)} and ${label(parts[i].el)} are ${Math.round(gap)}px apart in ${label(row)}`);
     }
     // inset-mismatch: the row's inner space on the left and on the right. A part that grows, or a grid cell, counts by its box.
     const fills = isGrid || parts.some((p) => p.grow) || s.justifyContent === 'space-between';
     if (fills && rr.width >= 200 && (boxed(row) || row.matches('li, [role=row], [role=option], [role=listitem], a, button'))) {
-      const edge = (p, side) => (p.grow || isGrid ? p.el.getBoundingClientRect()[side] : p.v[side]);
-      const first = parts[0], last = parts.reduce((m, p) => (p.v.right > m.v.right ? p : m), parts[0]);
+      const edge = (p, side) => ((p.grow || isGrid) && !/absolute|fixed/.test(getComputedStyle(p.el).position) ? p.el.getBoundingClientRect()[side] : p.v[side]);
+      // Absolutely placed parts (a chevron that sits in the padding) count for the inset too.
+      const all = flatKids(row, true);
+      const first = all.reduce((m, p) => (p.v.left < m.v.left ? p : m), all[0]);
+      const last = all.reduce((m, p) => (p.v.right > m.v.right ? p : m), all[0]);
       const left = edge(first, 'left') - rr.left;
       const right = rr.right - edge(last, 'right');
       if (Math.abs(left - right) >= 4) add('inset-mismatch', `${label(row)} has ${Math.round(left)}px inside on the left and ${Math.round(right)}px on the right`);
@@ -184,20 +200,28 @@ export function inPage(vw, isTouch) {
     const w = words(el);
     if (w > 25) add('wordy-block', `${label(el)} has ${w} words ("${el.innerText.trim().slice(0, 30)}...")`);
   }
+  // A panel (a page block, a dialog or a sheet) under a title: all its text together is at most 2 sentences and 20 words.
+  const plain = (n) => { // text that counts: not a heading, a control, a label or a key
+    const e = n.parentElement;
+    return e && shown(e) && !tiny(e) && !e.closest('h1, h2, h3, h4, h5, h6, [role=heading], button, [role=button], a, label, svg, nav, table, kbd, script, style, [aria-hidden=true], [data-uicheck-user], [data-uicheck-prose], [contenteditable], input, textarea, pre, code');
+  };
   for (const h of document.body.querySelectorAll('h1, h2, [role=heading][aria-level="1"], [role=heading][aria-level="2"]')) {
-    if (!shown(h) || user(h) || h.closest('dialog, [role=dialog], [role=alertdialog], [data-uicheck-prose]')) continue;
+    if (!shown(h) || user(h) || h.closest('[data-uicheck-prose]')) continue;
     let panel = h.parentElement;
     if (panel && kids(panel).length === 1 && panel.parentElement) panel = panel.parentElement;
     if (!panel || panel === document.body) continue;
     const ctl = (e) => e.querySelectorAll('button, [role=button], a[href]').length;
     // The buttons may sit next to the text block, not inside it.
     if (!ctl(panel) && panel.parentElement && panel.parentElement !== document.body && !panel.parentElement.matches('main, [role=main]')) panel = panel.parentElement;
-    if (panel.contains(main) && panel !== main) continue;
-    const lines = [...panel.querySelectorAll('*')].filter((e) => isText(e) && !user(e) && !e.closest('li, dt, dd, table, nav'));
-    const buttons = panel.querySelectorAll('button, [role=button], a[href]').length;
-    if (!buttons) continue;
-    const lone = lines.filter((e) => !lines.some((o) => o !== e && e.contains(o)));
-    if (lone.length > 1) add('wordy-block', `the panel under "${h.textContent.trim().slice(0, 30)}" has ${lone.length} lines of text; a title, one line and buttons is the most`);
+    if (main && panel.contains(main) && panel !== main) continue;
+    if (!ctl(panel)) continue;
+    const parts = [];
+    const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent.trim() && plain(n)) parts.push(n.textContent.trim());
+    const text = parts.join(' ');
+    const w = text.split(/\s+/).filter(Boolean).length;
+    const sentences = text.split(/[.!?]+(?:\s|$)/).filter((x) => x.trim()).length;
+    if (sentences > 2 || w > 20) add('wordy-block', `the panel under "${h.textContent.trim().slice(0, 30)}" has ${sentences} sentences and ${w} words; a title, one short line and buttons is the aim (2 sentences or 20 words at most)`);
   }
   if (document.documentElement.scrollWidth > vw + 1) out.push({ rule: 'overflow', msg: `page scrollWidth ${document.documentElement.scrollWidth} > ${vw}` });
   return out;

@@ -1,5 +1,6 @@
 // Shared by audit.mjs and shots.mjs: read uicheck.json, start the server, walk the app.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -12,13 +13,14 @@ export const VIEWPORTS = [
 ];
 export const SCHEMES = ['light', 'dark'];
 
-export async function waitFor(url, ms = 60000) {
+// A big app may build before it serves: wait up to 10 minutes. `log` is the server's output file, named in the error.
+export async function waitFor(url, ms = 600000, log = '') {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     try { if ((await fetch(url)).ok) return; } catch {}
     await new Promise((r) => setTimeout(r, 300));
   }
-  throw new Error(`server did not answer at ${url}`);
+  throw new Error(`server did not answer at ${url} in ${Math.round(ms / 60000)} minutes${log ? `; its output is in ${log}` : ''}`);
 }
 
 export function load(tool) {
@@ -32,9 +34,11 @@ export function load(tool) {
 }
 
 export function startServer(cfg, dir) {
-  if (!cfg.server) return () => {};
-  const server = spawn(cfg.server, { shell: true, cwd: dir, stdio: 'ignore', detached: true, env: process.env });
-  const stop = () => { try { process.kill(-server.pid); } catch {} };
+  if (!cfg.server) return Object.assign(() => {}, { log: '' });
+  const log = path.join(os.tmpdir(), `uicheck-server-${process.pid}.log`);
+  const fd = fs.openSync(log, 'w');
+  const server = spawn(cfg.server, { shell: true, cwd: dir, stdio: ['ignore', fd, fd], detached: true, env: process.env });
+  const stop = Object.assign(() => { try { process.kill(-server.pid); } catch {} }, { log });
   process.on('exit', stop);
   return stop;
 }

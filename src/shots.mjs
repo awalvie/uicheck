@@ -8,6 +8,9 @@ import { launch, load, startServer, waitFor, walkAll } from './session.mjs';
 const { cfg, dir, chrome, base, viewports } = load('shots');
 const scheme = process.argv.includes('--dark') ? 'dark' : 'light';
 const out = path.resolve(dir, cfg.shots?.dir ?? 'shots');
+// The folder is emptied first: never the project folder itself, never one outside it.
+const rel = path.relative(dir, out);
+if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) { console.error(`shots: "shots.dir" must be a folder inside ${dir}, not ${out}`); process.exit(2); }
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const SHEET_WIDTH = 1400;
@@ -15,7 +18,7 @@ const stop = startServer(cfg, dir);
 const taken = {}; // viewport name -> [{ file, caption }]
 
 try {
-  await waitFor(base);
+  await waitFor(base, undefined, stop.log);
   const browser = await launch({ cfg, chrome });
   await walkAll({
     browser, cfg, dir, base, viewports, schemes: [scheme],

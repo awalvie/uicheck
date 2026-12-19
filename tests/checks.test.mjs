@@ -26,7 +26,7 @@ test('floating-block: content alone in the middle of main', opts, async () => {
 });
 
 test('floating-block: a main marked as a scene is skipped', opts, async () => {
-  const ok = '<main data-uicheck-scene style="height:700px;display:grid;align-content:center"><section><h2>Norsk is in.</h2><button>Study</button></section></main>';
+  const ok = '<main data-uicheck-scene="free" style="height:700px;display:grid;align-content:center"><section><h2>Norsk is in.</h2><button>Study</button></section></main>';
   assert.deepEqual(await rules(ok), []);
 });
 
@@ -85,13 +85,13 @@ test('wordy-block: a paragraph of 30 words', opts, async () => {
   assert.deepEqual(await rules(bad), ['wordy-block']);
 });
 
-test('wordy-block: a result panel with two lines under the title', opts, async () => {
-  const bad = '<main style="padding-top:32px"><section><h1>Norsk is in.</h1><p>5 cards</p><p>No history, so all cards start new.</p><button>Study</button></section></main>';
+test('wordy-block: a result panel with three sentences under the title', opts, async () => {
+  const bad = '<main style="padding-top:32px"><section><h1>Norsk is in.</h1><p>5 cards.</p><p>No history, so all cards start new.</p><p>Tick the box next time.</p><button>Study</button></section></main>';
   assert.deepEqual(await rules(bad), ['wordy-block']);
 });
 
 test('wordy-block: buttons beside the text block count', opts, async () => {
-  const bad = '<main style="padding-top:32px"><section><div><h1>Norsk is done.</h1><p>6 cards in 1 minute.</p><p>Next card in 2 days.</p></div><div><button>Back</button></div></section></main>';
+  const bad = '<main style="padding-top:32px"><section><div><h1>Norsk is done.</h1><p>6 cards in 1 minute.</p><p>Next card in 2 days.</p><p>Well done.</p></div><div><button>Back</button></div></section></main>';
   assert.deepEqual(await rules(bad), ['wordy-block']);
 });
 
@@ -129,5 +129,50 @@ test('covered-text: a heavy scrim hides the whole line, which is fine', opts, as
 
 test('covered-text: a line beside the dialog is fine', opts, async () => {
   const ok = '<main style="padding-top:32px"><p style="margin:0 0 0 220px">Beside it</p></main><div style="position:fixed;left:20px;top:20px;width:120px;height:200px;background:#fff">Dialog</div>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('wordy-block: two paragraphs joined into one still count', opts, async () => {
+  const bad = '<main style="padding-top:32px"><section><h1>Done.</h1><p>6 cards in 1 minute. Next card due in 2 days. Come back tomorrow for more.</p><button>Back</button></section></main>';
+  assert.deepEqual(await rules(bad), ['wordy-block']);
+});
+
+test('wordy-block: over 20 words in two sentences', opts, async () => {
+  const bad = `<main style="padding-top:32px"><section><h1>Done.</h1><p>${'word '.repeat(12)}here. ${'more '.repeat(10)}there.</p><button>Back</button></section></main>`;
+  assert.deepEqual(await rules(bad), ['wordy-block']);
+});
+
+test('wordy-block: a dialog with a long body is checked too', opts, async () => {
+  const bad = `<div role="dialog"><h2>About</h2><p>${'word '.repeat(10)}one. ${'word '.repeat(5)}two. Three. </p><button>Close</button></div>`;
+  assert.deepEqual(await rules(bad), ['wordy-block']);
+});
+
+test('wordy-block: two short sentences in a dialog are fine', opts, async () => {
+  const ok = '<div role="dialog"><h2>Backup</h2><p>No backup yet. A backup is one file.</p><button>Back up</button></div>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('button-lines: screen-reader-only text is not a line', opts, async () => {
+  const ok = '<button style="width:120px"><span>Undo</span><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Undo the last rating, in words</span><br><span>1m</span></button>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('tight-gap: parts that overlap are not a gap', opts, async () => {
+  const ok = '<div class="row" style="padding:0 12px"><span style="position:relative;z-index:1">Name</span><span style="margin-left:-10px;background:#ccc">badge</span></div>';
+  assert.ok(!(await rules(ok)).includes('tight-gap'));
+});
+
+test('inset-mismatch: an absolutely placed chevron in the padding counts', opts, async () => {
+  const ok = '<div class="row" style="position:relative;display:flex;padding:0 56px 0 12px"><span style="flex:1">Name</span><button style="position:absolute;right:12px;top:12px;width:32px;height:32px">v</button></div>';
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('floating-block: a scene panel off the middle is flagged', opts, async () => {
+  const bad = '<main data-uicheck-scene="centred" style="height:700px;position:relative"><section data-uicheck-panel style="position:absolute;top:40px;left:20px;width:300px;height:200px;background:#ddd"><h1>Norsk is in.</h1></section></main>';
+  assert.deepEqual(await rules(bad), ['floating-block']);
+});
+
+test('floating-block: a scene panel in the middle is fine', opts, async () => {
+  const ok = '<main data-uicheck-scene="centred" style="height:700px;display:grid;place-items:center"><section data-uicheck-panel style="width:300px;height:200px;background:#ddd"><h1>Norsk is in.</h1></section></main>';
   assert.deepEqual(await rules(ok), []);
 });

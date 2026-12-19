@@ -161,7 +161,7 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 
 - **Symptom:** The main content sits alone in the middle of empty space. Nothing starts under the band or title.
 - **Cause:** An empty state or result is centred in the page with `align-content: center` or `margin: auto`.
-- **Check:** `audit` (inside `main`: more than 64px of space above and below the content, and the content fills under 60% of the height). A `main` that sits on a full-window drawing carries `data-uicheck-scene` and is skipped.
+- **Check:** `audit` (inside `main`: more than 64px of space above and below the content, and the content fills under 60% of the height). A `main` on a full-window drawing carries `data-uicheck-scene="centred"` and its panel `data-uicheck-panel`: the panel must sit within 10% of the middle (a panel that fills the screen is judged like a page). `data-uicheck-scene="free"` skips the check.
 - **Fix:** Start the content under the band, on the title's left edge. Do not centre it in the page.
 
 ## button-lines
@@ -182,14 +182,14 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 
 - **Symptom:** Icon, name, count or action in one row touch each other.
 - **Cause:** No `gap` between the parts, or a gap cut to fit a small phone.
-- **Check:** `audit` (flex rows: under 8px between neighbours that share a line).
+- **Check:** `audit` (flex rows: 0 to 8px between neighbours that share a line; parts that overlap are not counted).
 - **Fix:** Set `gap` to 8px or more. If the row is too tight, drop a part on phones.
 
 ## wordy-block
 
 - **Symptom:** A result or empty state has a pile of small notes under its title. A block of text reads like a manual.
 - **Cause:** Each fact gets its own sentence. Help text sits next to the result it follows.
-- **Check:** `audit` (a text block over 25 words, or a panel with a title and buttons that has more than one line of text under the title). Skipped: user content (`data-uicheck-user`), dialogs and `data-uicheck-prose`.
+- **Check:** `audit` (a text block over 25 words, or a panel, dialog or sheet with a title and buttons whose text, counted all together, has more than 2 sentences or 20 words). Skipped: user content (`data-uicheck-user`) and `data-uicheck-prose` (reference lists).
 - **Fix:** Say it once. A result is a title, one line and the buttons. Move help behind a link.
 
 ## covered-text

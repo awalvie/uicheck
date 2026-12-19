@@ -16,7 +16,7 @@ const stop = startServer(cfg, dir);
 
 let total = 0;
 try {
-  await waitFor(base);
+  await waitFor(base, undefined, stop.log);
   for (const u of urls) {
     const lm = (await fetch(new URL(u, base))).headers.get('last-modified');
     if (lm && new Date(lm).getFullYear() < 2000 && !ignoreRules.has('stale-cache')) {
