@@ -114,3 +114,20 @@ test('tap-target: a small link is flagged', opts, async () => {
   const bad = '<div class="row" style="padding:0 12px"><a href="#" style="display:block">Norsk</a></div>';
   assert.deepEqual(await rules(bad, { touch: true }), ['tap-target']);
 });
+
+const over = (scrim) => `<main style="padding-top:32px"><p style="margin:0 0 0 20px;font-size:20px">Drop an .apkg file here</p></main>
+<div style="position:fixed;inset:0;background:rgba(0,0,0,${scrim})"></div>
+<div style="position:fixed;left:60px;top:20px;width:120px;height:200px;background:#fff;color:#000">Dialog</div>`;
+
+test('covered-text: a dialog hides the middle of a line, a light scrim', opts, async () => {
+  assert.deepEqual(await rules(over(0.45)), ['covered-text']);
+});
+
+test('covered-text: a heavy scrim hides the whole line, which is fine', opts, async () => {
+  assert.deepEqual(await rules(over(0.8)), []);
+});
+
+test('covered-text: a line beside the dialog is fine', opts, async () => {
+  const ok = '<main style="padding-top:32px"><p style="margin:0 0 0 220px">Beside it</p></main><div style="position:fixed;left:20px;top:20px;width:120px;height:200px;background:#fff">Dialog</div>';
+  assert.deepEqual(await rules(ok), []);
+});

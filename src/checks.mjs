@@ -57,7 +57,7 @@ export function inPage(vw, isTouch) {
   const add = (rule, msg) => { const k = rule + msg; if (!seen.has(k)) { seen.add(k); out.push({ rule, msg }); } };
   const shown = (el) => !hidden(el) && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
   const kids = (el) => [...el.children].filter((c) => shown(c) && getComputedStyle(c).position !== 'absolute' && getComputedStyle(c).position !== 'fixed');
-  const alpha = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? +p[3] : 1; };
+  const alpha = (c) => { const cm = c.match(/^color\(.*\/\s*([\d.]+%?)\)$/); if (cm) return cm[1].endsWith('%') ? parseFloat(cm[1]) / 100 : +cm[1]; if (/^color\(/.test(c)) return 1; const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return c === 'transparent' ? 0 : 1; const p = m[1].split(/[ ,/]+/); return p.length > 3 ? +p[3] : 1; };
   const boxed = (el) => {
     const s = getComputedStyle(el);
     if (alpha(s.backgroundColor) > 0.05 || s.backgroundImage !== 'none' || (s.boxShadow !== 'none' && s.boxShadow !== '')) return true;
@@ -138,6 +138,39 @@ export function inPage(vw, isTouch) {
       const left = edge(first, 'left') - rr.left;
       const right = rr.right - edge(last, 'right');
       if (Math.abs(left - right) >= 4) add('inset-mismatch', `${label(row)} has ${Math.round(left)}px inside on the left and ${Math.round(right)}px on the right`);
+    }
+  }
+
+  // covered-text: a line of text that a dialog or sheet hides in part. A heavy scrim (75% or more) hides all of it, which is fine.
+  {
+    let k = 0;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t && k < 8; t = walker.nextNode()) {
+      const host = t.parentElement;
+      if (!t.textContent.trim() || !host || host.closest('script, style, svg') || hidden(host)) continue;
+      const rg = document.createRange(); rg.selectNodeContents(t);
+      const states = []; // over all lines of this text
+      for (const r of rg.getClientRects()) {
+        if (r.width < 8 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > vw) continue;
+        const y = Math.min(Math.max((r.top + r.bottom) / 2, 0), innerHeight - 1);
+        for (let i = 1; i <= 5; i++) {
+          const x = Math.min(Math.max(r.left + (r.width * i) / 6, 0), vw - 1);
+          let seeThrough = 1; // how much of the text still shows
+          let hit = false;
+          for (const c of document.elementsFromPoint(x, y)) {
+            if (c === host) { hit = true; break; }
+            if (host.contains(c) || c.contains(host)) continue;
+            const cs = getComputedStyle(c);
+            if (cs.pointerEvents === 'none') continue;
+            const a = alpha(cs.backgroundColor);
+            if (a >= 0.9) { seeThrough = 0; hit = true; break; }
+            seeThrough *= 1 - a;
+          }
+          if (!hit && seeThrough === 1) { states.push('ok'); continue; }
+          states.push(seeThrough === 0 || seeThrough <= 0.25 ? 'gone' : 'ok');
+        }
+      }
+      if (states.includes('ok') && states.includes('gone')) { k++; add('covered-text', `"${t.textContent.trim().slice(0, 30)}" is partly hidden by something over it`); }
     }
   }
 

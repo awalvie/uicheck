@@ -191,3 +191,10 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 - **Cause:** Each fact gets its own sentence. Help text sits next to the result it follows.
 - **Check:** `audit` (a text block over 25 words, or a panel with a title and buttons that has more than one line of text under the title). Skipped: user content (`data-uicheck-user`), dialogs and `data-uicheck-prose`.
 - **Fix:** Say it once. A result is a title, one line and the buttons. Move help behind a link.
+
+## covered-text
+
+- **Symptom:** A dialog sits over a block of text. Part of it shows beside the dialog ("file here"). It reads as a bug.
+- **Cause:** The dialog is not the only thing on the page that holds text. The scrim is light, so the page behind stays readable.
+- **Check:** `audit` (a text block where some points are under a dialog or sheet and some are not; fails unless a scrim of 75% or more hides all of it. A sheet that cuts through one line of text from below is not flagged).
+- **Fix:** Hide the content behind the dialog, or use a heavy scrim. Do not leave a half-hidden line.
