@@ -14,6 +14,17 @@ export function inPage(vw, isTouch) {
     for (let p = el; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).display === 'contents') continue; const b = p.getBoundingClientRect(); if (b.width <= 1 && b.height <= 1) return true; }
     return false;
   };
+  // The part of a box that its scroll boxes show, or null. Text scrolled out of view is not under or over anything.
+  const inView = (el, r) => {
+    let { left, right, top, bottom } = r;
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (!/(auto|scroll)/.test(s.overflowX + s.overflowY)) continue;
+      const b = p.getBoundingClientRect();
+      left = Math.max(left, b.left); right = Math.min(right, b.right); top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom);
+    }
+    return right - left > 1 && bottom - top > 1 ? { left, right, top, bottom, width: right - left, height: bottom - top } : null;
+  };
   const stretched = (el) => { // a link whose ::after covers a 44px box: the whole row is the hit area
     const a = getComputedStyle(el, '::after');
     return a.position === 'absolute' && parseFloat(a.width) >= 44 && parseFloat(a.height) >= 44;
@@ -42,8 +53,8 @@ export function inPage(vw, isTouch) {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const rg = document.createRange(); rg.selectNodeContents(el);
-      const t = rg.getBoundingClientRect(); // the text itself, not the box
-      if (!onTop(el, t)) continue; // covered by a dialog or sheet
+      const t = inView(el, rg.getBoundingClientRect()); // the text itself, not the box
+      if (!t || !onTop(el, t)) continue; // covered by a dialog or sheet
       for (const c of ctl) {
         if (c.contains(el) || el.contains(c)) continue;
         const b = c.getBoundingClientRect();
@@ -166,8 +177,9 @@ export function inPage(vw, isTouch) {
       if (!t.textContent.trim() || !host || host.closest('script, style, svg') || hidden(host)) continue;
       const rg = document.createRange(); rg.selectNodeContents(t);
       const states = []; // over all lines of this text
-      for (const r of rg.getClientRects()) {
-        if (r.width < 8 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > vw) continue;
+      for (const line of rg.getClientRects()) {
+        const r = inView(host, line);
+        if (!r || r.width < 8 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > vw) continue;
         const y = Math.min(Math.max((r.top + r.bottom) / 2, 0), innerHeight - 1);
         for (let i = 1; i <= 5; i++) {
           const x = Math.min(Math.max(r.left + (r.width * i) / 6, 0), vw - 1);

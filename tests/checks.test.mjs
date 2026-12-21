@@ -132,6 +132,11 @@ test('covered-text: a line beside the dialog is fine', opts, async () => {
   assert.deepEqual(await rules(ok), []);
 });
 
+test('text scrolled out of its own box is not covered and not under a control', opts, async () => {
+  const ok = '<main><div style="height:60px;overflow:auto;width:200px;font:16px/20px sans-serif">one<br>two<br>three<br>four<br>five<br>six</div><button style="display:block;width:200px;height:80px;background:#000;color:#fff">Go</button></main>';
+  assert.deepEqual((await rules(ok)).filter((r) => r === 'covered-text' || r === 'text-under-control'), []);
+});
+
 test('wordy-block: two paragraphs joined into one still count', opts, async () => {
   const bad = '<main style="padding-top:32px"><section><h1>Done.</h1><p>6 cards in 1 minute. Next card due in 2 days. Come back tomorrow for more.</p><button>Back</button></section></main>';
   assert.deepEqual(await rules(bad), ['wordy-block']);
