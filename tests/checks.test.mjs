@@ -232,3 +232,15 @@ test('floating-block: a scene panel in the middle is fine', opts, async () => {
   const ok = '<main data-uicheck-scene="centred" style="height:700px;display:grid;place-items:center"><section data-uicheck-panel style="width:300px;height:200px;background:#ddd"><h1>Norsk is in.</h1></section></main>';
   assert.deepEqual(await rules(ok), []);
 });
+
+test('button-lines: lines that a line clamp cuts do not count', opts, async () => {
+  const button = (clamp) => `<button style="width:200px;border:0;padding:8px"><span style="display:-webkit-box;-webkit-box-orient:vertical;${clamp};overflow:hidden;padding:4px 0">A name that is so long that it takes four or five lines in this narrow button, or more</span></button>`;
+  assert.deepEqual((await rules(button('-webkit-line-clamp:2'))).filter((r) => r === 'button-lines'), []);
+  assert.deepEqual((await rules(button(''))).filter((r) => r === 'button-lines'), ['button-lines']);
+});
+
+test('button-lines: an emoji beside two lines is not a third line', opts, async () => {
+  const button = (words) => `<button style="display:flex;align-items:center;gap:8px;width:200px;border:0;padding:8px"><span>🌍</span><span>${words}</span></button>`;
+  assert.deepEqual((await rules(button('A name<br>on two lines'))).filter((r) => r === 'button-lines'), []);
+  assert.deepEqual((await rules(button('A name<br>on three<br>lines'))).filter((r) => r === 'button-lines'), ['button-lines']);
+});

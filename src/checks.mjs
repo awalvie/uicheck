@@ -138,14 +138,17 @@ export function inPage(vw, isTouch) {
   // button-lines: a button's text on more than 2 lines.
   for (const b of document.body.querySelectorAll('button, [role=button]')) {
     if (!shown(b)) continue;
-    const tops = [];
+    const rows = []; // [middle, left, right] of each line of text
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t; t = walker.nextNode()) {
       if (!t.textContent.trim() || t.parentElement.closest('svg') || hidden(t.parentElement) || tiny(t.parentElement)) continue;
       const rg = document.createRange(); rg.selectNodeContents(t);
-      for (const r of rg.getClientRects()) if (r.width && r.height) tops.push((r.top + r.bottom) / 2);
+      // A line that a line clamp cuts does not count. Its top may still stick into the padding.
+      for (const r of rg.getClientRects()) if (r.width && r.height && (inView(t.parentElement, r)?.height ?? 0) > r.height / 2) rows.push({ y: (r.top + r.bottom) / 2, left: r.left, right: r.right });
     }
-    tops.sort((a, b) => a - b);
+    // An emoji or a number that stands beside the text is not a line of it: it counts only if some text stands over or under it.
+    const stacked = rows.filter((r) => rows.length === 1 || rows.some((o) => Math.abs(o.y - r.y) > 6 && o.left < r.right && r.left < o.right));
+    const tops = stacked.map((r) => r.y).sort((a, b) => a - b);
     const lines = tops.reduce((n, y, i) => (i === 0 || y - tops[i - 1] > 6 ? n + 1 : n), 0);
     if (lines > 2) add('button-lines', `${label(b)} shows its text on ${lines} lines ("${b.textContent.trim().replace(/\s+/g, ' ').slice(0, 30)}")`);
   }
