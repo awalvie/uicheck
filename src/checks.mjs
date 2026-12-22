@@ -170,11 +170,22 @@ export function inPage(vw, isTouch) {
     // inset-mismatch: the row's inner space on the left and on the right. A part that grows, or a grid cell, counts by its box.
     const fills = isGrid || parts.some((p) => p.grow) || s.justifyContent === 'space-between';
     if (fills && rr.width >= 200 && (boxed(row) || row.matches('li, [role=row], [role=option], [role=listitem], a, button'))) {
-      const edge = (p, side) => ((p.grow || isGrid) && !/absolute|fixed/.test(getComputedStyle(p.el).position) ? p.el.getBoundingClientRect()[side] : p.v[side]);
+      // Without a box of its own, a part counts by the texts and pictures in it, without what an ellipsis cuts.
+      const uncut = (el) => {
+        if (boxed(el) || !el.childNodes.length || el.matches('svg, select, video, canvas')) return inView(el.parentElement, el.getBoundingClientRect());
+        let u = null;
+        for (const n of el.childNodes) {
+          if (n.nodeType === 3 && n.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); const v = inView(el, rg.getBoundingClientRect()); if (v) u = union(u, v); }
+          else if (n.nodeType === 1 && shown(n)) { const v = uncut(n); if (v) u = union(u, v); }
+        }
+        return u;
+      };
+      const counted = (p) => ((p.grow || isGrid) && !/absolute|fixed/.test(getComputedStyle(p.el).position) ? inView(p.el.parentElement, p.el.getBoundingClientRect()) : uncut(p.el)) ?? p.v;
+      const edge = (p, side) => counted(p)[side];
       // Absolutely placed parts (a chevron that sits in the padding) count for the inset too.
       const all = flatKids(row, true);
-      const first = all.reduce((m, p) => (p.v.left < m.v.left ? p : m), all[0]);
-      const last = all.reduce((m, p) => (p.v.right > m.v.right ? p : m), all[0]);
+      const first = all.reduce((m, p) => (edge(p, 'left') < edge(m, 'left') ? p : m), all[0]);
+      const last = all.reduce((m, p) => (edge(p, 'right') > edge(m, 'right') ? p : m), all[0]);
       const left = edge(first, 'left') - rr.left;
       const right = rr.right - edge(last, 'right');
       if (Math.abs(left - right) >= 4) add('inset-mismatch', `${label(row)} has ${Math.round(left)}px inside on the left and ${Math.round(right)}px on the right`);
@@ -198,15 +209,19 @@ export function inPage(vw, isTouch) {
           const x = Math.min(Math.max(r.left + (r.width * i) / 6, 0), vw - 1);
           let seeThrough = 1; // how much of the text still shows
           let hit = false;
+          let listed = false;
           for (const c of document.elementsFromPoint(x, y)) {
             if (c === host) { hit = true; break; }
             if (host.contains(c) || c.contains(host)) continue;
             const cs = getComputedStyle(c);
             if (cs.pointerEvents === 'none' || scrollsPast(host, c, r)) continue;
+            // An open list hangs over the page for one pick, wherever its button is: what it hides does not count.
+            if (c.closest('[role=listbox], [role=menu]') || c.querySelector(':scope > [role=listbox], :scope > [role=menu]')) { listed = true; break; }
             const a = alpha(cs.backgroundColor);
             if (a >= 0.9) { seeThrough = 0; hit = true; break; }
             seeThrough *= 1 - a;
           }
+          if (listed) continue;
           if (!hit && seeThrough === 1) { states.push('ok'); continue; }
           states.push(seeThrough === 0 || seeThrough <= 0.25 ? 'gone' : 'ok');
         }

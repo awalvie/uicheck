@@ -127,6 +127,16 @@ test('covered-text: a heavy scrim hides the whole line, which is fine', opts, as
   assert.deepEqual(await rules(over(0.8)), []);
 });
 
+test('covered-text: an open list over the middle of a line is fine', opts, async () => {
+  const list = '<main style="padding-top:32px"><p style="margin:0">A line of text that goes on behind the list</p></main><div style="position:fixed;left:20px;top:20px;width:120px;height:200px;background:#fff"><ul role="listbox" style="margin:0"><li role="option">One</li></ul></div>';
+  assert.deepEqual((await rules(list)).filter((r) => r === 'covered-text'), []);
+});
+
+test('covered-text: a list on a heavy scrim is fine too', opts, async () => {
+  const menu = '<main style="padding-top:32px"><p style="margin:0">A line of text that goes on behind the list</p></main><div style="position:fixed;inset:0;background:rgb(0 0 0 / 0.8)"><div style="position:absolute;left:20px;top:20px;width:120px;height:200px;background:#fff"><ul role="listbox" style="margin:0;height:200px"><li role="option">One</li></ul></div></div>';
+  assert.deepEqual((await rules(menu)).filter((r) => r === 'covered-text'), []);
+});
+
 test('covered-text: a line beside the dialog is fine', opts, async () => {
   const ok = '<main style="padding-top:32px"><p style="margin:0 0 0 220px">Beside it</p></main><div style="position:fixed;left:20px;top:20px;width:120px;height:200px;background:#fff">Dialog</div>';
   assert.deepEqual(await rules(ok), []);
@@ -194,6 +204,18 @@ test('button-lines: screen-reader-only text is not a line', opts, async () => {
 test('tight-gap: parts that overlap are not a gap', opts, async () => {
   const ok = '<div class="row" style="padding:0 12px"><span style="position:relative;z-index:1">Name</span><span style="margin-left:-10px;background:#ccc">badge</span></div>';
   assert.ok(!(await rules(ok)).includes('tight-gap'));
+});
+
+test('inset-mismatch: a name that an ellipsis cuts does not count past its box', opts, async () => {
+  const row = (pad) => `<div class="row" style="padding:0 ${pad}px 0 12px;gap:8px"><span style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">a-very-long-file-name-that-does-not-fit-in-the-row-at-all.wav</span><button style="width:44px;height:44px">x</button></div>`;
+  assert.deepEqual(await rules(row(12)), []);
+  assert.deepEqual(await rules(row(40)), ['inset-mismatch']);
+});
+
+test('inset-mismatch: a long name in a list button that an ellipsis cuts does not count past its box', opts, async () => {
+  const button = (pad) => `<button style="display:flex;justify-content:space-between;gap:8px;width:360px;height:44px;padding:0 ${pad}px 0 16px;border:0"><span style="display:flex;min-width:0"><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A deck with a very long name that goes on and on past the end of the button and further</span></span><span>v</span></button>`;
+  assert.deepEqual(await rules(button(16)), []);
+  assert.deepEqual(await rules(button(40)), ['inset-mismatch']);
 });
 
 test('inset-mismatch: an absolutely placed chevron in the padding counts', opts, async () => {
