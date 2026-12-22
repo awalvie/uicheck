@@ -196,5 +196,5 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 
 - **Symptom:** A dialog sits over a block of text. Part of it shows beside the dialog ("file here"). It reads as a bug.
 - **Cause:** The dialog is not the only thing on the page that holds text. The scrim is light, so the page behind stays readable.
-- **Check:** `audit` (a text block where some points are under a dialog or sheet and some are not; fails unless a scrim of 75% or more hides all of it. A sheet that cuts through one line of text from below is not flagged; text scrolled out of its own scroll box does not count, here or in `text-under-control`).
+- **Check:** `audit` (a text block where some points are under a dialog or sheet and some are not; fails unless a scrim of 75% or more hides all of it. A sheet that cuts through one line of text from below is not flagged; text that its own box cuts or scrolls away does not count, here or in `text-under-control`. Text behind a bar fixed at the top or bottom does not count when a scroll of the page brings it clear).
 - **Fix:** Hide the content behind the dialog, or use a heavy scrim. Do not leave a half-hidden line.

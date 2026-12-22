@@ -19,11 +19,23 @@ export function inPage(vw, isTouch) {
     let { left, right, top, bottom } = r;
     for (let p = el; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p);
-      if (!/(auto|scroll)/.test(s.overflowX + s.overflowY)) continue;
+      // A box that hides its overflow cuts the text too (an ellipsis, a line clamp).
+      if (!/(auto|scroll|hidden|clip)/.test(s.overflowX + s.overflowY)) continue;
       const b = p.getBoundingClientRect();
       left = Math.max(left, b.left); right = Math.min(right, b.right); top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom);
     }
     return right - left > 1 && bottom - top > 1 ? { left, right, top, bottom, width: right - left, height: bottom - top } : null;
+  };
+  // Text under a bar that is fixed or sticky at the edge of the page, when a scroll of the page brings the text clear of it.
+  const pinned = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return p; return null; };
+  const scrollsPast = (el, c, t) => {
+    const bar = pinned(c);
+    if (!bar || pinned(el)) return false;
+    const b = bar.getBoundingClientRect();
+    if (b.width < vw - 1 || b.height > innerHeight / 3) return false;
+    const down = document.documentElement.scrollHeight - innerHeight - scrollY; // how far the page still goes
+    if (b.top <= 1) return t.top + scrollY >= b.bottom - 1;
+    return b.bottom >= innerHeight - 1 && t.bottom - down <= b.top + 1;
   };
   const stretched = (el) => { // a link whose ::after covers a 44px box: the whole row is the hit area
     const a = getComputedStyle(el, '::after');
@@ -49,7 +61,7 @@ export function inPage(vw, isTouch) {
     const ctl = [...document.body.querySelectorAll('button, a[href], [role=button]')].filter((c) => !hidden(c) && c.getBoundingClientRect().width && onTop(c));
     let k = 0;
     for (const el of document.body.querySelectorAll('*')) {
-      if (hidden(el) || el.children.length || !el.textContent.trim() || el.closest('[aria-hidden=true], [inert]')) continue;
+      if (hidden(el) || !el.checkVisibility() || el.children.length || !el.textContent.trim() || el.closest('[aria-hidden=true], [inert]')) continue;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const rg = document.createRange(); rg.selectNodeContents(el);
@@ -58,6 +70,7 @@ export function inPage(vw, isTouch) {
       for (const c of ctl) {
         if (c.contains(el) || el.contains(c)) continue;
         const b = c.getBoundingClientRect();
+        if (scrollsPast(el, c, t) || scrollsPast(c, el, b)) continue; // the bar can hold the control or the text
         if (t.left < b.right - 1 && t.right > b.left + 1 && t.top < b.bottom - 1 && t.bottom > b.top + 1 && k++ < 8) out.push({ rule: 'text-under-control', msg: `"${el.textContent.trim().slice(0, 30)}" runs under ${label(c)}` });
       }
     }
@@ -174,7 +187,7 @@ export function inPage(vw, isTouch) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t && k < 8; t = walker.nextNode()) {
       const host = t.parentElement;
-      if (!t.textContent.trim() || !host || host.closest('script, style, svg') || hidden(host)) continue;
+      if (!t.textContent.trim() || !host || host.closest('script, style, svg') || hidden(host) || !host.checkVisibility()) continue;
       const rg = document.createRange(); rg.selectNodeContents(t);
       const states = []; // over all lines of this text
       for (const line of rg.getClientRects()) {
@@ -189,7 +202,7 @@ export function inPage(vw, isTouch) {
             if (c === host) { hit = true; break; }
             if (host.contains(c) || c.contains(host)) continue;
             const cs = getComputedStyle(c);
-            if (cs.pointerEvents === 'none') continue;
+            if (cs.pointerEvents === 'none' || scrollsPast(host, c, r)) continue;
             const a = alpha(cs.backgroundColor);
             if (a >= 0.9) { seeThrough = 0; hit = true; break; }
             seeThrough *= 1 - a;

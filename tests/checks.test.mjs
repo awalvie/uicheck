@@ -137,6 +137,35 @@ test('text scrolled out of its own box is not covered and not under a control', 
   assert.deepEqual((await rules(ok)).filter((r) => r === 'covered-text' || r === 'text-under-control'), []);
 });
 
+// A page with a bar fixed at the bottom. `room` is the space under the text, where a scroll can bring it clear of the bar.
+const tabBar = (room) => `<main style="padding:0 16px"><div style="height:527px"></div><p style="margin:0;font:16px/20px sans-serif">The last line of the page</p><div style="height:${room}px"></div></main>
+<nav style="position:fixed;left:0;right:0;bottom:0;height:60px;background:#000"><button style="width:100%;height:60px;background:#000;color:#fff">Decks</button></nav>`;
+const overBar = (html) => rules(html, { height: 600, touch: true }).then((all) => all.filter((r) => r === 'covered-text' || r === 'text-under-control'));
+
+test('text behind a fixed bar is fine when the page scrolls it clear', opts, async () => {
+  assert.deepEqual(await overBar(tabBar(200)), []);
+});
+
+test('a link scrolled behind the words of a fixed bar is fine', opts, async () => {
+  const ok = `<main style="padding:505px 16px 0"><a href="#x" style="display:block;height:44px;font:16px/44px sans-serif">A deck with a name</a><div style="height:300px"></div></main>
+<div style="position:fixed;left:0;right:0;bottom:0;height:60px"><p style="margin:0;font:16px/20px sans-serif">banki</p></div>`;
+  assert.deepEqual(await overBar(ok), []);
+});
+
+test('text behind a fixed bar that no scroll brings clear is under a control', opts, async () => {
+  assert.ok((await overBar(tabBar(0))).includes('text-under-control'));
+});
+
+test('covered-text: text in a closed details does not count', opts, async () => {
+  const ok = '<main><details><summary>How?</summary><p style="margin:0">A line that no one sees yet</p></details><p style="margin:0 0 0 120px;background:#fff">Next</p></main>';
+  assert.deepEqual(await overBar(ok), []);
+});
+
+test('text that an ellipsis cuts is not under what is beside it', opts, async () => {
+  const ok = '<main style="display:flex"><p style="margin:0;width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A name that is much longer than its box</p><button style="width:120px;height:44px">Go</button></main>';
+  assert.deepEqual(await overBar(ok), []);
+});
+
 test('wordy-block: two paragraphs joined into one still count', opts, async () => {
   const bad = '<main style="padding-top:32px"><section><h1>Done.</h1><p>6 cards in 1 minute. Next card due in 2 days. Come back tomorrow for more.</p><button>Back</button></section></main>';
   assert.deepEqual(await rules(bad), ['wordy-block']);
