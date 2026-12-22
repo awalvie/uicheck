@@ -8,6 +8,7 @@ const DEFAULTS = {
   src: ['src'],
   html: ['index.html'],
   ignore: ['node_modules', 'dist'],
+  rawHexAllowed: [],
   exts: ['.css', '.scss', '.tsx', '.ts', '.jsx', '.js', '.html', '.svelte', '.vue'],
 };
 
@@ -45,6 +46,7 @@ export function check(dir, config = loadConfig(dir)) {
   }
 
   const tokens = config.tokens ? path.resolve(dir, config.tokens) : null;
+  const hexAllowed = new Set(config.rawHexAllowed.map((p) => path.resolve(dir, p)));
   const files = config.src.flatMap((s) => walk(path.join(dir, s), config.ignore, config.exts));
   for (const f of files) {
     const t = fs.readFileSync(f, 'utf8');
@@ -80,8 +82,8 @@ export function check(dir, config = loadConfig(dir)) {
       for (const [key, e] of sel) if (e.wrap && e.one) add(f, e.at, 'balance-nowrap', `"${key}" sets text-wrap balance|pretty and nowrap/ellipsis; use text-wrap-style`);
     }
 
-    // raw-hex: no hex colours outside the tokens file
-    if (tokens && path.resolve(f) !== tokens) {
+    // raw-hex: no hex colours outside the tokens file and the exact paths in `rawHexAllowed`
+    if (tokens && path.resolve(f) !== tokens && !hexAllowed.has(path.resolve(f))) {
       for (const m of t.matchAll(/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g)) {
         const ls = t.lastIndexOf('\n', m.index) + 1;
         const before = t.slice(ls, m.index);

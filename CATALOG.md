@@ -93,6 +93,7 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 - **Cause:** Hex colours used in components, not tokens.
 - **Check:** `static` (needs `tokens` in `uicheck.json`).
 - **Fix:** Add a token. Use `var(--token)`.
+- **Exception:** a file that must hold the colours of another program's format. Name its exact path in `static.rawHexAllowed` in `uicheck.json`. The other checks still read that file.
 
 ## stale-cache
 

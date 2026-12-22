@@ -1,0 +1,11 @@
+{
+  "tokens": "src/tokens.css",
+  "src": [
+    "src"
+  ],
+  "static": {
+    "rawHexAllowed": [
+      "src/foreign.ts"
+    ]
+  }
+}
