@@ -244,3 +244,25 @@ test('button-lines: an emoji beside two lines is not a third line', opts, async 
   assert.deepEqual((await rules(button('A name<br>on two lines'))).filter((r) => r === 'button-lines'), []);
   assert.deepEqual((await rules(button('A name<br>on three<br>lines'))).filter((r) => r === 'button-lines'), ['button-lines']);
 });
+
+// A store button, a store button and a menu button whose 44px box holds 24px lines.
+const bar = (pad, extra = '') => {
+  const store = '<button style="width:36px;height:36px;border:0;padding:0;background:#070"></button>';
+  return `<header style="display:flex;align-items:center;gap:${pad}px;padding:0 16px">${store}${extra}${store}<details><summary aria-label="Menu" style="list-style:none;width:44px;height:44px;display:grid;place-items:center"><i style="width:24px;height:16px;background:#000"></i></summary></details></header>`;
+};
+
+test('uneven-gap: the menu lines stand farther off than the two buttons', opts, async () => {
+  assert.deepEqual(await rules(bar(10)), ['uneven-gap']);
+});
+
+test('uneven-gap: the same space to the lines is fine', opts, async () => {
+  const ok = bar(14).replace('<details>', '<details style="margin-left:-10px">');
+  assert.deepEqual(await rules(ok), []);
+});
+
+test('uneven-gap: a toolbar or a line between buttons groups them on purpose', opts, async () => {
+  assert.deepEqual(await rules(bar(10).replace('<header', '<header role="toolbar"')), []);
+  const b = '<button style="width:36px;height:36px;border:0;background:#070"></button>';
+  const line = '<span style="width:1px;height:24px;background:#000"></span>';
+  assert.deepEqual(await rules(`<div style="display:flex;align-items:center;gap:8px;height:48px">${b}${b}${line}${b}</div>`), []);
+});

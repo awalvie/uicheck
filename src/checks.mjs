@@ -195,6 +195,45 @@ export function inPage(vw, isTouch) {
     }
   }
 
+  // uneven-gap: three or more icon buttons in one line with unlike space between them, as a person sees it.
+  {
+    const seenText = (el) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode(); t; t = w.nextNode()) if (t.textContent.trim() && !t.parentElement.closest('svg') && !tiny(t.parentElement) && t.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return true;
+      return false;
+    };
+    const icons = [...document.body.querySelectorAll('button, a[href], summary, [role=button]')]
+      .filter((el) => shown(el) && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('[aria-hidden=true], [inert]') && !tiny(el) && !seenText(el))
+      .map((el) => ({ el, v: visual(el) }))
+      .filter(({ v }) => v && v.right - v.left >= 8 && v.right - v.left <= 56 && v.bottom - v.top >= 8 && v.bottom - v.top <= 56)
+      .sort((a, b) => a.v.left - b.v.left);
+    const mid = (v) => (v.top + v.bottom) / 2;
+    const around = (a, b) => { let p = a.parentElement; while (p && !p.contains(b)) p = p.parentElement; return p; };
+    // A line or a word between two buttons parts them on purpose.
+    const parted = (box, a, b) => [...box.querySelectorAll('*')].some((e) => {
+      if (e.contains(a.el) || e.contains(b.el) || a.el.contains(e) || b.el.contains(e) || !shown(e) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+      const v = visual(e);
+      return v && v.left >= a.v.right - 1 && v.right <= b.v.left + 1 && v.top < mid(a.v) && v.bottom > mid(a.v);
+    });
+    const next = (a) => icons.find((b) => {
+      if (b === a || Math.abs(mid(b.v) - mid(a.v)) > 6 || a.el.contains(b.el) || b.el.contains(a.el)) return false;
+      const gap = b.v.left - a.v.right;
+      if (gap < 1 || gap > 40) return false;
+      const box = around(a.el, b.el);
+      // A toolbar or a set of tabs groups its buttons by space.
+      return box && box.getBoundingClientRect().height <= 160 && !box.closest('[role=toolbar], [role=radiogroup], [role=tablist]') && !parted(box, a, b);
+    });
+    const used = new Set();
+    for (const first of icons) {
+      if (used.has(first)) continue;
+      const run = [first];
+      for (let b = next(first); b && !used.has(b); b = next(b)) { run.push(b); used.add(b); }
+      const gaps = run.slice(1).map((x, i) => Math.round(x.v.left - run[i].v.right));
+      const min = Math.min(...gaps), max = Math.max(...gaps);
+      if (gaps.length > 1 && max - min > 4 && max >= 1.3 * min) add('uneven-gap', `the space between the buttons from ${label(first.el)} to ${label(run.at(-1).el)} is ${gaps.join(', ')}px`);
+    }
+  }
+
   // covered-text: a line of text that a dialog or sheet hides in part. A heavy scrim (75% or more) hides all of it, which is fine.
   {
     let k = 0;
