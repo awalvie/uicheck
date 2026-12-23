@@ -60,7 +60,8 @@ Flags `--viewport phone`, `--scheme dark` and `--mode <name>` run only that part
 ## What it checks
 
 - **static:** `viewport-fit=cover`, safe-area on fixed bottom bars, raw hex colours, unguarded `randomUUID` and `crypto.subtle`, `text-wrap: balance` with nowrap.
-- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations, and `floating-block`, `button-lines`, `inset-mismatch`, `tight-gap`, `wordy-block` (limits: 64px, 2 lines, 4px, 8px; a text block over 25 words; a panel with a title and buttons over 2 sentences or 20 words).
+- **audit:** old `Last-Modified` header (stale cache). At 393x852, 768x1024 and 1440x900, light and dark: sideways overflow, cut text, console errors, tap targets under 44px (phone), text under a button (phone), axe-core violations, and `floating-block`, `button-lines`, `inset-mismatch`, `tight-gap`, `wordy-block` (limits: 64px, 2 lines, 4px, 8px; a text block over 25 words; a panel with a title and buttons over 2 sentences or 20 words). Also `uneven-gap` (icon buttons in a line with unlike space).
+- **audit, load and tap** (phone, up to 4 `urls`): `lands-low`, and after a tap on a control that scrolls, `dead-scroll` and `late-text`. The audit taps in-page links and buttons such as "Learn more"; mark others `data-uicheck-scrolls`.
 
 ## How to review a UI
 

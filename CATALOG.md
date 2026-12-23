@@ -199,3 +199,31 @@ Add a new entry when you find a bug that other apps can have. Add a check if you
 - **Cause:** The dialog is not the only thing on the page that holds text. The scrim is light, so the page behind stays readable.
 - **Check:** `audit` (a text block where some points are under a dialog or sheet and some are not; fails unless a scrim of 75% or more hides all of it. A sheet that cuts through one line of text from below is not flagged; text that its own box cuts or scrolls away does not count, here or in `text-under-control`. Text behind a bar fixed at the top or bottom does not count when a scroll of the page brings it clear).
 - **Fix:** Hide the content behind the dialog, or use a heavy scrim. Do not leave a half-hidden line.
+
+## uneven-gap
+
+- **Symptom:** In a row of icon buttons, two stand closer than the next two. A menu button looks far off, because its lines are small in a wide tap area.
+- **Cause:** The gap is set between boxes, not between what a person sees.
+- **Check:** `audit` (three or more icon buttons in one line: the seen spaces differ by more than 4px and by 30%). Skipped: a toolbar, a radio group, a tab list, and buttons with a line or a word between them.
+- **Fix:** Set one space between the icons. Take the padding of the wide button off with a negative margin.
+
+## dead-scroll
+
+- **Symptom:** A tap on "See how it works" or an in-page link does nothing.
+- **Cause:** Scroll snap pulls the page back, or a script stops the scroll.
+- **Check:** `audit` (phone: taps up to 3 controls on the first screen, and fails if one asks for a scroll of 40px or more and 1 s later nothing has moved). Tapped: in-page links, buttons with words such as "Learn more" or "See how", and `data-uicheck-scrolls`.
+- **Fix:** Scroll to a snap point, or drop mandatory snap.
+
+## late-text
+
+- **Symptom:** A tap scrolls to a screen with no words. They come seconds later.
+- **Cause:** The text waits for an animation to end.
+- **Check:** `audit` (phone, the same taps: no words outside the header 1.5 s after the tap, not counting `aria-hidden` drawings, and words then come by themselves within 7 s).
+- **Fix:** Show the title first. Animate the rest after it.
+
+## lands-low
+
+- **Symptom:** On a phone the site opens at the bottom of the page.
+- **Cause:** A script, a restored scroll place, scroll snap or autofocus moves the page on load.
+- **Check:** `audit` (phone: after the first load the page is at its bottom, with no `#` in the address).
+- **Fix:** Start at the top. Do not focus a field below the first screen.

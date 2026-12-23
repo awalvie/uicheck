@@ -68,7 +68,7 @@ export async function loadWalk({ cfg, dir }) {
 // Runs the walk for every viewport, scheme and mode, each in a fresh browser context (empty storage).
 // onState({ name, page, vp, scheme, mode, problems }) runs at each state; `problems` are console errors since the last state.
 // Flags `--viewport phone`, `--scheme dark`, `--mode http-idb` run only that part of the walk.
-const flag = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
+export const flag = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
 
 export async function walkAll({ browser, cfg, dir, base, viewports, schemes, onState }) {
   const { modes, walk } = await loadWalk({ cfg, dir });
